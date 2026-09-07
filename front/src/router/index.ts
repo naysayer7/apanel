@@ -1,0 +1,17 @@
+import DockerView from '@/views/DockerView.vue'
+import HomeView from '@/views/HomeView.vue'
+import SettingsView from '@/views/SettingsView.vue'
+import { createRouter, createWebHistory } from 'vue-router'
+
+const routes = [
+  { path: '/', component: HomeView },
+  { path: '/settings', component: SettingsView },
+  { path: '/docker', component: DockerView },
+]
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes,
+})
+
+export default router
