@@ -15,7 +15,7 @@ var cpusLoadAvg []float64 = nil
 func StartLoadCollector() {
 	go func() {
 		for {
-			cpuLoad, err := cpu.Percent(1*time.Second, true)
+			cpuLoad, err := cpu.Percent(500*time.Millisecond, true)
 			if err != nil {
 				log.Printf("Error collecting CPU load: %v", err)
 				continue

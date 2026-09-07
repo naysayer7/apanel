@@ -1,23 +1,31 @@
 <script setup lang="ts">
+import { getHostInfo, type HostInfoResponse } from '@/api/host-info'
 import { getSystemStats, type MemoryStats } from '@/api/system-stats'
 import CpuUsage from '@/components/cpu-usage/CpuUsage.vue'
+import HostInfo from '@/components/host-info/HostInfo.vue'
 import MemoryUsage from '@/components/MemoryUsage.vue'
 import { useInterval } from '@/utils/hooks'
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 
 const cpuUsage = ref<number[] | undefined>(undefined)
 const memoryStats = ref<MemoryStats | undefined>(undefined)
+const hostInfo = ref<HostInfoResponse | undefined>(undefined)
+
+onMounted(async () => {
+  hostInfo.value = undefined
+  hostInfo.value = await getHostInfo()
+})
 
 useInterval(async () => {
   const stats = await getSystemStats()
-  console.log('System Stats:', stats)
   cpuUsage.value = stats.cpuUsage
   memoryStats.value = stats.memoryStats
-}, 500)
+}, 300)
 </script>
 
 <template>
   <div class="home-wrapper">
+    <HostInfo :info="hostInfo" />
     <CpuUsage :cpuUsage="cpuUsage" />
     <MemoryUsage :stats="memoryStats" />
   </div>
