@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"apanel/internal/collectors"
+	"apanel/internal/middleware"
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/shirou/gopsutil/v4/host"
 	"github.com/shirou/gopsutil/v4/mem"
@@ -15,19 +17,15 @@ type SystemStatsResponse struct {
 }
 
 func RegisterApiHandlers(server *http.ServeMux) {
-	server.HandleFunc("GET /api/host-info", apiMiddleware(apiHostInfoHandler))
-	server.HandleFunc("GET /api/system-stats", apiMiddleware(apiCpuInfoHandler))
+	limiter := middleware.MakeLimiter(10, 1*time.Second)
+	server.HandleFunc("GET /api/host-info", apiMiddleware(apiHostInfoHandler, limiter))
+	server.HandleFunc("GET /api/system-stats", apiMiddleware(apiCpuInfoHandler, limiter))
 }
 
 func apiCpuInfoHandler(w http.ResponseWriter, r *http.Request) {
 	memoryStats, err := mem.VirtualMemory()
 	if err != nil {
 		http.Error(w, "Failed to get memory stats", http.StatusInternalServerError)
-		return
-	}
-
-	if err != nil {
-		http.Error(w, "Failed to get CPU load", http.StatusInternalServerError)
 		return
 	}
 
@@ -48,24 +46,21 @@ func apiHostInfoHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(info)
 }
 
-func apiMiddleware(next func(http.ResponseWriter, *http.Request)) func(http.ResponseWriter, *http.Request) {
-	return authMiddleware(headersMiddleware(next))
-}
-
-func headersMiddleware(next func(http.ResponseWriter, *http.Request)) func(http.ResponseWriter, *http.Request) {
-	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		next(w, r)
+func apiMiddleware(next middleware.RequestHandler, limiter *middleware.Limiter) middleware.RequestHandler {
+	cors := http.Header{
+		"Access-Control-Allow-Origin": []string{"*"},
 	}
-}
 
-func authMiddleware(next func(http.ResponseWriter, *http.Request)) func(http.ResponseWriter, *http.Request) {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if true {
-			next(w, r)
-		} else {
-			http.Error(w, "Unauthorized", http.StatusForbidden)
-		}
+	headers := http.Header{
+		"Content-Type":                []string{"application/json"},
+		"Access-Control-Allow-Origin": []string{"*"},
 	}
+	return middleware.HeadersMiddleware(
+		limiter.Middleware(
+			middleware.AuthMiddleware(
+				middleware.HeadersMiddleware(next, headers),
+			),
+		),
+		cors,
+	)
 }

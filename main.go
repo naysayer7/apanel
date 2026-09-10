@@ -3,14 +3,13 @@ package main
 import (
 	"apanel/internal/collectors"
 	"apanel/internal/handlers"
-	"fmt"
 	"log"
 	"net"
 	"net/http"
 )
 
 const (
-	PORT = 3000
+	LISTEN_ADDR = "127.0.0.1:3000"
 )
 
 func main() {
@@ -25,12 +24,11 @@ func StartServer() {
 	handlers.RegisterStaticFiles("public", server)
 	handlers.RegisterApiHandlers(server)
 
-	addr := fmt.Sprintf("0.0.0.0:%d", PORT)
-	ln, err := net.Listen("tcp4", addr)
+	ln, err := net.Listen("tcp4", LISTEN_ADDR)
 	if err != nil {
 		log.Fatal("Error starting listener:", err)
 	}
-	log.Printf("Starting server on http://localhost:%d\n", PORT)
+	log.Printf("Starting server on http://%s\n", LISTEN_ADDR)
 	if err := http.Serve(ln, server); err != nil {
 		log.Fatal("Error serving:", err)
 	}

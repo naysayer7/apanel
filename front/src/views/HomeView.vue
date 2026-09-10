@@ -20,7 +20,7 @@ useInterval(async () => {
   const stats = await getSystemStats()
   cpuUsage.value = stats.cpuUsage
   memoryStats.value = stats.memoryStats
-}, 300)
+}, 500, true)
 </script>
 
 <template>
