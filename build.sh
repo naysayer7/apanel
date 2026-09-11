@@ -1,7 +1,7 @@
 #!/bin/bash
 # The script builds project distribution
 build_stamp=$(date +%Y-%m-%d-%H-%M)
-build_dir=build/$build_stamp
+build_dir=build/apanel
 public_dir=$build_dir/public
 
 rm -r $build_dir
