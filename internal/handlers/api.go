@@ -2,6 +2,8 @@ package handlers
 
 import (
 	"apanel/internal/collectors"
+	"apanel/internal/handlers/docker"
+	"apanel/internal/helpers"
 	"apanel/internal/middleware"
 	"encoding/json"
 	"net/http"
@@ -24,13 +26,15 @@ func RegisterApiHandlers(server *http.ServeMux) {
 	server.HandleFunc("GET /api/system-stats", apiMiddleware(apiCpuInfoHandler, limiter))
 	server.HandleFunc("GET /api/sensors", apiMiddleware(apiSensorsHandler, limiter))
 	server.HandleFunc("GET /api/io-counters", apiMiddleware(apiIOCountersHandler, limiter))
-	server.HandleFunc("GET /api/docker", apiMiddleware(apiDockerHandler, limiter))
+	server.HandleFunc("GET /api/docker/containers", apiMiddleware(docker.ApiDockerContainersSummaryHandler, limiter))
+	server.HandleFunc("POST /api/docker/containers/start", apiMiddleware(docker.ApiDockerContainersStartHandler, limiter))
+	server.HandleFunc("POST /api/docker/containers/stop", apiMiddleware(docker.ApiDockerContainersStopHandler, limiter))
 }
 
 func apiCpuInfoHandler(w http.ResponseWriter, r *http.Request) {
 	memoryStats, err := mem.VirtualMemory()
 	if err != nil {
-		writeErrorResponse(w, http.StatusInternalServerError, "Failed to get memory stats", err.Error())
+		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to get memory stats", err.Error())
 		return
 	}
 
@@ -45,7 +49,7 @@ func apiCpuInfoHandler(w http.ResponseWriter, r *http.Request) {
 func apiHostInfoHandler(w http.ResponseWriter, r *http.Request) {
 	info, err := host.Info()
 	if err != nil {
-		writeErrorResponse(w, http.StatusInternalServerError, "Failed to get system info", err.Error())
+		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to get system info", err.Error())
 		return
 	}
 	json.NewEncoder(w).Encode(info)
@@ -54,7 +58,7 @@ func apiHostInfoHandler(w http.ResponseWriter, r *http.Request) {
 func apiSensorsHandler(w http.ResponseWriter, r *http.Request) {
 	stats, err := sensors.SensorsTemperatures()
 	if err != nil {
-		writeErrorResponse(w, http.StatusInternalServerError, "Failed to get sensor data", err.Error())
+		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to get sensor data", err.Error())
 		return
 	}
 	json.NewEncoder(w).Encode(stats)
@@ -64,14 +68,9 @@ func apiIOCountersHandler(w http.ResponseWriter, r *http.Request) {
 	pernic := r.URL.Query().Has("pernic")
 	stats, err := net.IOCounters(pernic)
 	if err != nil {
-		writeErrorResponse(w, http.StatusInternalServerError, "Failed to get I/O counters data", err.Error())
+		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to get I/O counters data", err.Error())
 		return
 	}
-	json.NewEncoder(w).Encode(stats)
-}
-
-func apiDockerHandler(w http.ResponseWriter, r *http.Request) {
-	stats := collectors.GetDockerData()
 	json.NewEncoder(w).Encode(stats)
 }
 
@@ -82,6 +81,7 @@ func apiMiddleware(next middleware.RequestHandler, limiter *middleware.Limiter) 
 
 	headers := http.Header{
 		"Content-Type":                []string{"application/json"},
+		"Accept":                      []string{"application/json"},
 		"Access-Control-Allow-Origin": []string{"*"},
 	}
 	return middleware.PerformanceMiddleware(middleware.HeadersMiddleware(
@@ -94,9 +94,4 @@ func apiMiddleware(next middleware.RequestHandler, limiter *middleware.Limiter) 
 		),
 		cors,
 	))
-}
-
-func writeErrorResponse(w http.ResponseWriter, statusCode int, message string, details string) {
-	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(map[string]string{"message": message, "details": details})
 }
