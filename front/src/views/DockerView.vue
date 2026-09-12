@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getDockerContainersSummary, type DockerContainersSummaryResponse } from '@/api/docker'
+import ContainersTable from '@/components/containers-table/ContainersTable.vue'
 import { useInterval } from '@/utils/hooks'
 import { ref } from 'vue'
 
@@ -15,22 +16,10 @@ useInterval(
 </script>
 
 <template>
-  <table>
-    <thead>
-      <tr>
-        <th>Container</th>
-        <th>State</th>
-        <th>Image</th>
-        <th>Status</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr v-for="stat in dockerStats" :key="stat.id">
-        <td>{{ stat.names[0] }}</td>
-        <td>{{ stat.state }}</td>
-        <td>{{ stat.image }}</td>
-        <td>{{ stat.status }}</td>
-      </tr>
-    </tbody>
-  </table>
+  <div>
+    <h2>Containers</h2>
+    <div>
+      <ContainersTable :dockerSummaries="dockerStats" />
+    </div>
+  </div>
 </template>

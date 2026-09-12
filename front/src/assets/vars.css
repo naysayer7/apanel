@@ -16,6 +16,8 @@
   --border: var(--border-size) solid var(--border-color);
 
   --panel-width: 350px;
+
+  --transition-duration: 0.2s;
 }
 
 body {

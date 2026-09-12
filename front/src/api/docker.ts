@@ -1,4 +1,4 @@
-import { get } from './client'
+import { get, post } from './client'
 
 export type DockerContainersSummaryResponse = DockerContainerSummary[]
 
@@ -53,4 +53,12 @@ export interface DockerContainerSummary {
 
 export async function getDockerContainersSummary(): Promise<DockerContainersSummaryResponse> {
   return (await get('/docker/containers')) as DockerContainersSummaryResponse
+}
+
+export async function startDockerContainer(containerId: string): Promise<void> {
+  await post(`/docker/containers/start`, { containerId })
+}
+
+export async function stopDockerContainer(containerId: string): Promise<void> {
+  await post(`/docker/containers/stop`, { containerId })
 }
