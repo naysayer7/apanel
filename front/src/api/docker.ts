@@ -3,17 +3,12 @@ import { get } from './client'
 export type DockerContainersSummaryResponse = DockerContainerSummary[]
 
 export type DockerContainerState =
-  | 'created'
-  | 'running'
-  | 'paused'
-  | 'restarting'
-  | 'removing'
-  | 'exited'
-  | 'dead'
+  'created' | 'running' | 'paused' | 'restarting' | 'removing' | 'exited' | 'dead'
 
 export type DockerMountType = 'bind' | 'volume' | 'tmpfs' | 'npipe' | 'cluster' | 'image'
 
-export type DockerMountPropagation = 'rprivate' | 'private' | 'rshared' | 'shared' | 'rslave' | 'slave'
+export type DockerMountPropagation =
+  'rprivate' | 'private' | 'rshared' | 'shared' | 'rslave' | 'slave'
 
 export interface DockerPort {
   ip?: string
@@ -56,6 +51,6 @@ export interface DockerContainerSummary {
   mounts: DockerMountPoint[]
 }
 
-export async function getDockerContainersSummary(): Promise<DockerStatsResponse> {
-  return (await get('/docker/containers')) as DockerStatsResponse
+export async function getDockerContainersSummary(): Promise<DockerContainersSummaryResponse> {
+  return (await get('/docker/containers')) as DockerContainersSummaryResponse
 }

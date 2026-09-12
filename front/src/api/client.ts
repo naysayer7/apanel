@@ -14,7 +14,7 @@ export async function get(url: string) {
   return handleResponse(response)
 }
 
-export async function post(url: string, body: any) {
+export async function post(url: string, body: unknown) {
   url = API_BASE_URL + url
   const response = await fetch(url, {
     method: 'POST',
