@@ -16,12 +16,29 @@ func GzipMiddleware(next RequestHandler) RequestHandler {
 
 func HeadersMiddleware(next RequestHandler, headers http.Header) RequestHandler {
 	return func(w http.ResponseWriter, r *http.Request) {
-		for key, values := range headers {
-			for _, value := range values {
-				w.Header().Set(key, value)
-			}
+		writeHeaders(w, headers)
+		next(w, r)
+	}
+}
+
+func CorsMiddleware(next RequestHandler, headers http.Header) RequestHandler {
+	return func(w http.ResponseWriter, r *http.Request) {
+		writeHeaders(w, headers)
+		// Intercept OPTIONS requests and respond with 204 No Content
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
 		}
 		next(w, r)
+	}
+}
+
+func writeHeaders(w http.ResponseWriter, headers http.Header) {
+	for key, values := range headers {
+		w.Header().Del(key)
+		for _, value := range values {
+			w.Header().Add(key, value)
+		}
 	}
 }
 
@@ -40,7 +57,7 @@ func PerformanceMiddleware(next RequestHandler) RequestHandler {
 		start := time.Now()
 		next(w, r)
 		duration := time.Since(start)
-		if duration > 500*time.Millisecond {
+		if duration > 200*time.Millisecond {
 			log.Printf("Warning: Request %s %s took %v", r.Method, r.URL.Path, duration)
 		}
 	}

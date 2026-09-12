@@ -15,6 +15,13 @@ import (
 	"github.com/shirou/gopsutil/v4/sensors"
 )
 
+var corsHeaders = http.Header{
+	"Access-Control-Allow-Origin":  []string{"*"},
+	"Access-Control-Allow-Methods": []string{"GET, POST, PUT, DELETE, OPTIONS"},
+	"Access-Control-Allow-Headers": []string{"Content-Type, Accept"},
+	"Access-Control-Max-Age":       []string{"3600"},
+}
+
 type SystemStatsResponse struct {
 	MemoryStats mem.VirtualMemoryStat `json:"memoryStats"`
 	CPUUsage    []float64             `json:"cpuUsage"`
@@ -22,16 +29,19 @@ type SystemStatsResponse struct {
 
 func RegisterApiHandlers(server *http.ServeMux) {
 	limiter := middleware.MakeLimiter(10, 1*time.Second)
-	server.HandleFunc("GET /api/host-info", apiMiddleware(apiHostInfoHandler, limiter))
-	server.HandleFunc("GET /api/system-stats", apiMiddleware(apiCpuInfoHandler, limiter))
-	server.HandleFunc("GET /api/sensors", apiMiddleware(apiSensorsHandler, limiter))
-	server.HandleFunc("GET /api/io-counters", apiMiddleware(apiIOCountersHandler, limiter))
+	// Preflight requests are answered before the rest of the chain, so they are
+	// not rate limited and don't need a matching route per endpoint.
+	server.HandleFunc("OPTIONS /api/", middleware.CorsMiddleware(notFoundHandler, corsHeaders))
+	server.HandleFunc("GET /api/host-info", apiMiddleware(hostInfoHandler, limiter))
+	server.HandleFunc("GET /api/system-stats", apiMiddleware(cpuInfoHandler, limiter))
+	server.HandleFunc("GET /api/sensors", apiMiddleware(sensorsHandler, limiter))
+	server.HandleFunc("GET /api/io-counters", apiMiddleware(ioCountersHandler, limiter))
 	server.HandleFunc("GET /api/docker/containers", apiMiddleware(docker.ApiDockerContainersSummaryHandler, limiter))
 	server.HandleFunc("POST /api/docker/containers/start", apiMiddleware(docker.ApiDockerContainersStartHandler, limiter))
 	server.HandleFunc("POST /api/docker/containers/stop", apiMiddleware(docker.ApiDockerContainersStopHandler, limiter))
 }
 
-func apiCpuInfoHandler(w http.ResponseWriter, r *http.Request) {
+func cpuInfoHandler(w http.ResponseWriter, r *http.Request) {
 	memoryStats, err := mem.VirtualMemory()
 	if err != nil {
 		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to get memory stats", err.Error())
@@ -46,7 +56,7 @@ func apiCpuInfoHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-func apiHostInfoHandler(w http.ResponseWriter, r *http.Request) {
+func hostInfoHandler(w http.ResponseWriter, r *http.Request) {
 	info, err := host.Info()
 	if err != nil {
 		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to get system info", err.Error())
@@ -55,7 +65,7 @@ func apiHostInfoHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(info)
 }
 
-func apiSensorsHandler(w http.ResponseWriter, r *http.Request) {
+func sensorsHandler(w http.ResponseWriter, r *http.Request) {
 	stats, err := sensors.SensorsTemperatures()
 	if err != nil {
 		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to get sensor data", err.Error())
@@ -64,7 +74,7 @@ func apiSensorsHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(stats)
 }
 
-func apiIOCountersHandler(w http.ResponseWriter, r *http.Request) {
+func ioCountersHandler(w http.ResponseWriter, r *http.Request) {
 	pernic := r.URL.Query().Has("pernic")
 	stats, err := net.IOCounters(pernic)
 	if err != nil {
@@ -74,17 +84,15 @@ func apiIOCountersHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(stats)
 }
 
-func apiMiddleware(next middleware.RequestHandler, limiter *middleware.Limiter) middleware.RequestHandler {
-	cors := http.Header{
-		"Access-Control-Allow-Origin": []string{"*"},
-	}
+func notFoundHandler(w http.ResponseWriter, r *http.Request) {
+	helpers.WriteErrorResponse(w, http.StatusNotFound, "Not found", "")
+}
 
+func apiMiddleware(next middleware.RequestHandler, limiter *middleware.Limiter) middleware.RequestHandler {
 	headers := http.Header{
-		"Content-Type":                []string{"application/json"},
-		"Accept":                      []string{"application/json"},
-		"Access-Control-Allow-Origin": []string{"*"},
+		"Content-Type": []string{"application/json"},
 	}
-	return middleware.PerformanceMiddleware(middleware.HeadersMiddleware(
+	return middleware.PerformanceMiddleware(middleware.CorsMiddleware(
 		limiter.Middleware(
 			middleware.GzipMiddleware(
 				middleware.AuthMiddleware(
@@ -92,6 +100,6 @@ func apiMiddleware(next middleware.RequestHandler, limiter *middleware.Limiter) 
 				),
 			),
 		),
-		cors,
+		corsHeaders,
 	))
 }
