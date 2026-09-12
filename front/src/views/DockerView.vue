@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { getDockerStat, type DockerStatsResponse } from '@/api/docker'
+import { getDockerContainersSummary, type DockerContainersSummaryResponse } from '@/api/docker'
 import { useInterval } from '@/utils/hooks'
 import { ref } from 'vue'
 
-const dockerStats = ref<DockerStatsResponse | undefined>()
+const dockerStats = ref<DockerContainersSummaryResponse | undefined>()
 
 useInterval(
   async () => {
-    dockerStats.value = await getDockerStat()
+    dockerStats.value = await getDockerContainersSummary()
   },
   500,
   true,
@@ -19,17 +19,17 @@ useInterval(
     <thead>
       <tr>
         <th>Container</th>
-        <th>Running</th>
+        <th>State</th>
         <th>Image</th>
         <th>Status</th>
       </tr>
     </thead>
     <tbody>
-      <tr v-for="stat in dockerStats" :key="stat.containerID">
-        <td>{{ stat.name }}</td>
-        <td>{{ stat.running }}</td>
-        <td>{{ stat.status }}</td>
+      <tr v-for="stat in dockerStats" :key="stat.id">
+        <td>{{ stat.names[0] }}</td>
+        <td>{{ stat.state }}</td>
         <td>{{ stat.image }}</td>
+        <td>{{ stat.status }}</td>
       </tr>
     </tbody>
   </table>

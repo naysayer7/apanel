@@ -1,15 +1,61 @@
 import { get } from './client'
 
-export type DockerStatsResponse = DockerContainerStat[]
+export type DockerContainersSummaryResponse = DockerContainerSummary[]
 
-export interface DockerContainerStat {
-  containerID: string
-  name: string
-  image: string
-  status: string
-  running: number
+export type DockerContainerState =
+  | 'created'
+  | 'running'
+  | 'paused'
+  | 'restarting'
+  | 'removing'
+  | 'exited'
+  | 'dead'
+
+export type DockerMountType = 'bind' | 'volume' | 'tmpfs' | 'npipe' | 'cluster' | 'image'
+
+export type DockerMountPropagation = 'rprivate' | 'private' | 'rshared' | 'shared' | 'rslave' | 'slave'
+
+export interface DockerPort {
+  ip?: string
+  privatePort: number
+  publicPort?: number
+  type: string
 }
 
-export async function getDockerStat(): Promise<DockerStatsResponse> {
-  return (await get('/docker')) as DockerStatsResponse
+export interface DockerHostConfig {
+  networkMode?: string
+  annotations?: Record<string, string>
+}
+
+export interface DockerMountPoint {
+  type?: DockerMountType
+  name?: string
+  source: string
+  destination: string
+  driver?: string
+  mode: string
+  rw: boolean
+  propagation: DockerMountPropagation | ''
+}
+
+export interface DockerContainerSummary {
+  id: string
+  names: string[]
+  image: string
+  imageId: string
+  command: string
+  /** Unix timestamp in seconds */
+  created: number
+  ports: DockerPort[]
+  sizeRw?: number
+  sizeRootFs?: number
+  labels: Record<string, string> | null
+  state: DockerContainerState
+  status: string
+  hostConfig: DockerHostConfig
+  mounts: DockerMountPoint[]
+}
+
+export async function getDockerContainersSummary(): Promise<DockerStatsResponse> {
+  return (await get('/docker/containers')) as DockerStatsResponse
 }
