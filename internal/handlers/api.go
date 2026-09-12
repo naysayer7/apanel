@@ -4,11 +4,9 @@ import (
 	"apanel/internal/collectors"
 	"apanel/internal/middleware"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"time"
 
-	"github.com/shirou/gopsutil/v4/docker"
 	"github.com/shirou/gopsutil/v4/host"
 	"github.com/shirou/gopsutil/v4/mem"
 	"github.com/shirou/gopsutil/v4/net"
@@ -73,14 +71,7 @@ func apiIOCountersHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func apiDockerHandler(w http.ResponseWriter, r *http.Request) {
-	stats, err := docker.GetDockerStat()
-	if errors.Is(err, docker.ErrDockerNotAvailable) {
-		writeErrorResponse(w, http.StatusServiceUnavailable, "Docker is not available on this system", "Docker is not available on this system")
-		return
-	} else if err != nil {
-		writeErrorResponse(w, http.StatusInternalServerError, "Failed to get Docker stats", err.Error())
-		return
-	}
+	stats := collectors.GetDockerData()
 	json.NewEncoder(w).Encode(stats)
 }
 
@@ -93,14 +84,16 @@ func apiMiddleware(next middleware.RequestHandler, limiter *middleware.Limiter) 
 		"Content-Type":                []string{"application/json"},
 		"Access-Control-Allow-Origin": []string{"*"},
 	}
-	return middleware.HeadersMiddleware(
+	return middleware.PerformanceMiddleware(middleware.HeadersMiddleware(
 		limiter.Middleware(
-			middleware.AuthMiddleware(
-				middleware.HeadersMiddleware(next, headers),
+			middleware.GzipMiddleware(
+				middleware.AuthMiddleware(
+					middleware.HeadersMiddleware(next, headers),
+				),
 			),
 		),
 		cors,
-	)
+	))
 }
 
 func writeErrorResponse(w http.ResponseWriter, statusCode int, message string, details string) {

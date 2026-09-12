@@ -15,6 +15,7 @@ const (
 func main() {
 	go StartServer()
 	collectors.StartLoadCollector()
+	collectors.StartDockerCollector()
 	select {}
 }
 

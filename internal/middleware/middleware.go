@@ -1,10 +1,18 @@
 package middleware
 
 import (
+	"log"
 	"net/http"
+	"time"
+
+	"github.com/klauspost/compress/gzhttp"
 )
 
 type RequestHandler func(http.ResponseWriter, *http.Request)
+
+func GzipMiddleware(next RequestHandler) RequestHandler {
+	return gzhttp.GzipHandler(http.HandlerFunc(next)).ServeHTTP
+}
 
 func HeadersMiddleware(next RequestHandler, headers http.Header) RequestHandler {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -23,6 +31,17 @@ func AuthMiddleware(next RequestHandler) RequestHandler {
 			next(w, r)
 		} else {
 			http.Error(w, "Unauthorized", http.StatusForbidden)
+		}
+	}
+}
+
+func PerformanceMiddleware(next RequestHandler) RequestHandler {
+	return func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		next(w, r)
+		duration := time.Since(start)
+		if duration > 500*time.Millisecond {
+			log.Printf("Warning: Request %s %s took %v", r.Method, r.URL.Path, duration)
 		}
 	}
 }

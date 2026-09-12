@@ -8,7 +8,7 @@ import (
 	"github.com/shirou/gopsutil/v4/cpu"
 )
 
-var mutex = &sync.Mutex{}
+var cpusLoadMutex = &sync.Mutex{}
 var cpusLoadAvg []float64 = nil
 
 // StartLoadCollector starts a goroutine that collects CPU load averages every second and stores them in the cpuLoadAvg variable.
@@ -27,13 +27,13 @@ func StartLoadCollector() {
 }
 
 func setCpusLoad(load []float64) {
-	mutex.Lock()
-	defer mutex.Unlock()
+	cpusLoadMutex.Lock()
+	defer cpusLoadMutex.Unlock()
 	cpusLoadAvg = load
 }
 
 func GetCpusLoad() []float64 {
-	mutex.Lock()
-	defer mutex.Unlock()
+	cpusLoadMutex.Lock()
+	defer cpusLoadMutex.Unlock()
 	return cpusLoadAvg
 }
