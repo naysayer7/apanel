@@ -13,6 +13,14 @@ export default defineConfig(({ mode }) => ({
     },
   },
   define: {
-    apiBaseUrl: JSON.stringify(mode === 'development' ? 'http://localhost:3000/api' : '/api'),
+    apiBaseUrl: JSON.stringify('/api'),
+  },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+      },
+    },
   },
 }))
