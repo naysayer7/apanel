@@ -1,4 +1,6 @@
-const API_BASE_URL = window.apiBaseUrl as string
+import router from '@/router'
+
+const API_BASE_URL = '/api'
 
 export interface ApiErrorResponse {
   status: number
@@ -29,6 +31,11 @@ export async function post(url: string, body: unknown) {
 async function handleResponse(response: Response) {
   const data = await response.json()
   if (!response.ok) {
+    if (response.status === 401) {
+      router.push('/login')
+      return Promise.reject({ status: 401, message: 'Unauthorized' })
+    }
+
     const error: ApiErrorResponse = {
       status: response.status,
       message: data.message || 'An error occurred',

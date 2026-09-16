@@ -12,9 +12,6 @@ export default defineConfig(({ mode }) => ({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
-  define: {
-    apiBaseUrl: JSON.stringify('/api'),
-  },
   server: {
     proxy: {
       '/api': {

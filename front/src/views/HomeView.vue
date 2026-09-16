@@ -16,11 +16,15 @@ onMounted(async () => {
   hostInfo.value = await getHostInfo()
 })
 
-useInterval(async () => {
-  const stats = await getSystemStats()
-  cpuUsage.value = stats.cpuUsage
-  memoryStats.value = stats.memoryStats
-}, 500, true)
+useInterval(
+  async () => {
+    const stats = await getSystemStats()
+    cpuUsage.value = stats.cpuUsage
+    memoryStats.value = stats.memoryStats
+  },
+  500,
+  true,
+)
 </script>
 
 <template>

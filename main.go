@@ -1,7 +1,9 @@
 package main
 
 import (
+	"apanel/internal/auth"
 	"apanel/internal/collectors"
+	"apanel/internal/config"
 	"apanel/internal/handlers"
 	"flag"
 	"log"
@@ -15,7 +17,9 @@ const (
 
 func main() {
 	address := flag.String("addr", DEFAULT_LISTEN_ADDR, "Address to listen on")
+	config.Parse()
 	flag.Parse()
+	auth.SetPassword(config.Cfg.Password)
 
 	go StartServer(*address)
 	collectors.StartLoadCollector()

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"apanel/internal/auth"
 	"apanel/internal/collectors"
 	"apanel/internal/handlers/docker"
 	"apanel/internal/helpers"
@@ -15,13 +16,6 @@ import (
 	"github.com/shirou/gopsutil/v4/sensors"
 )
 
-var corsHeaders = http.Header{
-	"Access-Control-Allow-Origin":  []string{"*"},
-	"Access-Control-Allow-Methods": []string{"GET, POST, PUT, DELETE, OPTIONS"},
-	"Access-Control-Allow-Headers": []string{"Content-Type, Accept"},
-	"Access-Control-Max-Age":       []string{"3600"},
-}
-
 type SystemStatsResponse struct {
 	MemoryStats mem.VirtualMemoryStat `json:"memoryStats"`
 	CPUUsage    []float64             `json:"cpuUsage"`
@@ -29,16 +23,14 @@ type SystemStatsResponse struct {
 
 func RegisterApiHandlers(server *http.ServeMux) {
 	limiter := middleware.MakeLimiter(10, 1*time.Second)
-	// Preflight requests are answered before the rest of the chain, so they are
-	// not rate limited and don't need a matching route per endpoint.
-	server.HandleFunc("OPTIONS /api/", middleware.CorsMiddleware(notFoundHandler, corsHeaders))
-	server.HandleFunc("GET /api/host-info", apiMiddleware(hostInfoHandler, limiter))
-	server.HandleFunc("GET /api/system-stats", apiMiddleware(cpuInfoHandler, limiter))
-	server.HandleFunc("GET /api/sensors", apiMiddleware(sensorsHandler, limiter))
-	server.HandleFunc("GET /api/io-counters", apiMiddleware(ioCountersHandler, limiter))
-	server.HandleFunc("GET /api/docker/containers", apiMiddleware(docker.ApiDockerContainersSummaryHandler, limiter))
-	server.HandleFunc("POST /api/docker/containers/start", apiMiddleware(docker.ApiDockerContainersStartHandler, limiter))
-	server.HandleFunc("POST /api/docker/containers/stop", apiMiddleware(docker.ApiDockerContainersStopHandler, limiter))
+	server.HandleFunc("POST /api/auth", apiMiddleware(authHandler, limiter, true))
+	server.HandleFunc("GET /api/host-info", apiMiddleware(hostInfoHandler, limiter, false))
+	server.HandleFunc("GET /api/system-stats", apiMiddleware(cpuInfoHandler, limiter, false))
+	server.HandleFunc("GET /api/sensors", apiMiddleware(sensorsHandler, limiter, false))
+	server.HandleFunc("GET /api/io-counters", apiMiddleware(ioCountersHandler, limiter, false))
+	server.HandleFunc("GET /api/docker/containers", apiMiddleware(docker.ApiDockerContainersSummaryHandler, limiter, false))
+	server.HandleFunc("POST /api/docker/containers/start", apiMiddleware(docker.ApiDockerContainersStartHandler, limiter, false))
+	server.HandleFunc("POST /api/docker/containers/stop", apiMiddleware(docker.ApiDockerContainersStopHandler, limiter, false))
 }
 
 func cpuInfoHandler(w http.ResponseWriter, r *http.Request) {
@@ -84,22 +76,48 @@ func ioCountersHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(stats)
 }
 
-func notFoundHandler(w http.ResponseWriter, r *http.Request) {
-	helpers.WriteErrorResponse(w, http.StatusNotFound, "Not found", "")
+func authHandler(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Password string `json:"password"`
+	}
+	err := json.NewDecoder(r.Body).Decode(&req)
+	if err != nil {
+		helpers.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request body", err.Error())
+		return
+	}
+
+	sessionId := auth.Authenticate(req.Password)
+	if sessionId == "" {
+		helpers.WriteErrorResponse(w, http.StatusUnauthorized, "Authentication failed", "")
+		return
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     "sessionId",
+		Value:    sessionId,
+		MaxAge:   3600 * 24 * 30,
+		HttpOnly: true,
+	})
+
+	json.NewEncoder(w).Encode(map[string]string{
+		"message": "Authentication successful",
+	})
 }
 
-func apiMiddleware(next middleware.RequestHandler, limiter *middleware.Limiter) middleware.RequestHandler {
+func apiMiddleware(next middleware.RequestHandler, limiter *middleware.Limiter, unauthenticated bool) middleware.RequestHandler {
 	headers := http.Header{
 		"Content-Type": []string{"application/json"},
 	}
-	return middleware.PerformanceMiddleware(middleware.CorsMiddleware(
+	next = middleware.HeadersMiddleware(next, headers)
+	if !unauthenticated {
+		next = middleware.AuthMiddleware(next)
+	}
+
+	return middleware.PerformanceMiddleware(
 		limiter.Middleware(
 			middleware.GzipMiddleware(
-				middleware.AuthMiddleware(
-					middleware.HeadersMiddleware(next, headers),
-				),
+				next,
 			),
 		),
-		corsHeaders,
-	))
+	)
 }

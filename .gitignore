@@ -44,3 +44,4 @@ __screenshots__/
 tmp/
 build/
 .vscode/
+config.json
