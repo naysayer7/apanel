@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { auth } from '@/api/auth'
+import router from '@/router'
 import { ref } from 'vue'
 
 const password = ref<string>('')
 
 async function handleLogin() {
   await auth(password.value)
+  router.push('/')
 }
 </script>
 

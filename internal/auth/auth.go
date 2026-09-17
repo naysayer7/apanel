@@ -1,7 +1,8 @@
 package auth
 
 import (
-	"math/rand"
+	"crypto/rand"
+	"math/big"
 	"sync"
 	"time"
 
@@ -27,7 +28,7 @@ func Authenticate(password string) string {
 	defer mutex.Unlock()
 	now := time.Now().Unix()
 
-	sessionId := RandStringRunes(32)
+	sessionId := rand.Text()
 	sessions[sessionId] = Session{LoggedInAt: now}
 
 	return sessionId
@@ -58,7 +59,11 @@ var letterRunes = []rune("1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQR
 func RandStringRunes(n int) string {
 	b := make([]rune, n)
 	for i := range b {
-		b[i] = letterRunes[rand.Intn(len(letterRunes))]
+		r, err := rand.Int(rand.Reader, big.NewInt(int64(len(letterRunes))))
+		if err != nil {
+			panic(err)
+		}
+		b[i] = letterRunes[r.Int64()]
 	}
 	return string(b)
 }
