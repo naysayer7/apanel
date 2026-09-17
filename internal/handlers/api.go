@@ -22,7 +22,11 @@ type SystemStatsResponse struct {
 }
 
 func RegisterApiHandlers(server *http.ServeMux) {
+	dockerWsServer := &docker.DockerWebSocketServer{
+		DockerEvents: collectors.GetDockerEventsChannel(),
+	}
 	limiter := middleware.MakeLimiter(10, 1*time.Second)
+
 	server.HandleFunc("POST /api/auth", apiMiddleware(authHandler, limiter, true))
 	server.HandleFunc("GET /api/host-info", apiMiddleware(hostInfoHandler, limiter, false))
 	server.HandleFunc("GET /api/system-stats", apiMiddleware(cpuInfoHandler, limiter, false))
@@ -31,6 +35,7 @@ func RegisterApiHandlers(server *http.ServeMux) {
 	server.HandleFunc("GET /api/docker/containers", apiMiddleware(docker.ApiDockerContainersSummaryHandler, limiter, false))
 	server.HandleFunc("POST /api/docker/containers/start", apiMiddleware(docker.ApiDockerContainersStartHandler, limiter, false))
 	server.HandleFunc("POST /api/docker/containers/stop", apiMiddleware(docker.ApiDockerContainersStopHandler, limiter, false))
+	server.HandleFunc("GET /api/docker/ws", dockerWsServer.Handler)
 }
 
 func cpuInfoHandler(w http.ResponseWriter, r *http.Request) {
