@@ -7,8 +7,8 @@ import (
 	"log"
 	"net/http"
 
+	dockerclient "apanel/internal/collectors/docker"
 	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/client"
 )
 
 func ApiDockerContainersSummaryHandler(w http.ResponseWriter, r *http.Request) {
@@ -25,7 +25,7 @@ func ApiDockerContainersStartHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	apiClient, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
+	apiClient, err := dockerclient.NewClient()
 	if err != nil {
 		log.Printf("Error creating Docker client: %v", err)
 		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to create Docker client", err.Error())
@@ -44,7 +44,7 @@ func ApiDockerContainersStopHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	apiClient, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
+	apiClient, err := dockerclient.NewClient()
 	if err != nil {
 		log.Printf("Error creating Docker client: %v", err)
 		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to create Docker client", err.Error())

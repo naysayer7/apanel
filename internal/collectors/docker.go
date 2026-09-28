@@ -10,7 +10,6 @@ import (
 
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/events"
-	"github.com/docker/docker/client"
 )
 
 var dockerMutex = &sync.Mutex{}
@@ -19,7 +18,7 @@ var dockerEvents chan events.Message
 
 // StartDockerCollector starts a goroutine that lists Docker containers every 2 seconds and stores them in the dockerContainers variable.
 func StartDockerCollector() {
-	apiClient, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
+	apiClient, err := docker.NewClient()
 	if err != nil {
 		log.Printf("Error creating Docker client: %v", err)
 		return
