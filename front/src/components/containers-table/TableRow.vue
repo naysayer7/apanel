@@ -3,7 +3,7 @@ import {
   startDockerContainer,
   stopDockerContainer,
   type DockerContainerSummary,
-} from '@/api/docker'
+} from '@/api/docker/docker.ts'
 import { computed } from 'vue'
 import StatusIndicator from '../StatusIndicator.vue'
 

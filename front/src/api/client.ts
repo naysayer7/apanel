@@ -29,7 +29,10 @@ export async function post(url: string, body: unknown) {
 }
 
 async function handleResponse(response: Response) {
-  const data = await response.json()
+  let data = null
+  try {
+    data = await response.json()
+  } catch (error) {}
   if (!response.ok) {
     if (response.status === 401) {
       router.push('/login')
@@ -39,7 +42,7 @@ async function handleResponse(response: Response) {
     const error: ApiErrorResponse = {
       status: response.status,
       message: data.message || 'An error occurred',
-      details: data.details,
+      details: data.details || undefined,
     }
     return Promise.reject(error)
   }

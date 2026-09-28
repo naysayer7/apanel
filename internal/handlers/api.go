@@ -35,7 +35,7 @@ func RegisterApiHandlers(server *http.ServeMux) {
 	server.HandleFunc("GET /api/docker/containers", apiMiddleware(docker.ApiDockerContainersSummaryHandler, limiter, false))
 	server.HandleFunc("POST /api/docker/containers/start", apiMiddleware(docker.ApiDockerContainersStartHandler, limiter, false))
 	server.HandleFunc("POST /api/docker/containers/stop", apiMiddleware(docker.ApiDockerContainersStopHandler, limiter, false))
-	server.HandleFunc("GET /api/docker/ws", dockerWsServer.Handler)
+	server.HandleFunc("GET /api/docker/events", middleware.AuthMiddleware(dockerWsServer.EventsHandler))
 }
 
 func cpuInfoHandler(w http.ResponseWriter, r *http.Request) {

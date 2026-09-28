@@ -1,6 +1,6 @@
-import { get, post } from './client'
+import { get, post } from '../client'
 
-export type DockerContainersSummaryResponse = DockerContainerSummary[]
+export type DockerContainersSummaryResponse = Record<string, DockerContainerSummary>
 
 export type DockerContainerState =
   'created' | 'running' | 'paused' | 'restarting' | 'removing' | 'exited' | 'dead'

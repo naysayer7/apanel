@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { DockerContainerSummary } from '@/api/docker'
+import type { DockerContainerSummary } from '@/api/docker/docker.ts'
 import TableRow from './TableRow.vue'
 
 defineProps<{
-  dockerSummaries: DockerContainerSummary[] | undefined
+  dockerSummaries: Record<string, DockerContainerSummary> | undefined
 }>()
 </script>
 
