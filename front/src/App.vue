@@ -15,7 +15,6 @@ const route = useRoute()
       <SidePanel />
       <RouterView class="view" />
     </template>
-    <ToastList />
   </main>
 </template>
 
