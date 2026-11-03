@@ -5,6 +5,7 @@ const route = useRoute()
 
 const items = [
   { name: 'Home', path: '/' },
+  { name: 'Network', path: '/network' },
   { name: 'Docker', path: '/docker' },
   { name: 'Settings', path: '/settings' },
 ]

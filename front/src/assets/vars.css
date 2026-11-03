@@ -21,6 +21,10 @@
 
   --transition-duration: 0.2s;
 
+  /* Chart series, validated for CVD separation and contrast against --bg-color */
+  --series-rx-color: #3987e5;
+  --series-tx-color: #d95926;
+
   --monospace-font: "JetBrains Mono", "Fira Code", "Consolas", monospace;
 }
 
@@ -103,6 +107,13 @@ table.data-table {
   color: var(--secondary-text-color);
   font-weight: normal;
   white-space: nowrap;
+}
+
+/* Headers with an explanation in a tooltip */
+.data-table th[title] {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
 
 .data-table tbody tr:hover {

@@ -1,6 +1,11 @@
 import router from '@/router'
 
 const API_BASE_URL = '/api'
+const AUTH_URL = '/auth'
+const LOGIN_PATH = '/login'
+
+/** Statuses meaning that the session is missing or no longer valid, e.g. after the server restarted */
+const AUTH_ERROR_STATUSES = [401, 403]
 
 export interface ApiErrorResponse {
   status: number
@@ -9,26 +14,35 @@ export interface ApiErrorResponse {
 }
 
 export async function get(url: string) {
-  url = API_BASE_URL + url
-  const response = await fetch(url, {
-    method: 'GET',
-  })
-  return handleResponse(response)
+  return request(url, { method: 'GET' })
 }
 
 export async function post(url: string, body: unknown) {
-  url = API_BASE_URL + url
-  const response = await fetch(url, {
+  return request(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(body),
   })
-  return handleResponse(response)
 }
 
-async function handleResponse(response: Response) {
+async function request(url: string, init: RequestInit) {
+  let response: Response
+  try {
+    response = await fetch(API_BASE_URL + url, init)
+  } catch (e) {
+    const error: ApiErrorResponse = {
+      status: 0,
+      message: 'Server is unreachable',
+      details: (e as Error).message,
+    }
+    return Promise.reject(error)
+  }
+  return handleResponse(url, response)
+}
+
+async function handleResponse(url: string, response: Response) {
   let data = null
   try {
     data = await response.json()
@@ -36,9 +50,12 @@ async function handleResponse(response: Response) {
     // Not every response has a JSON body (e.g. 429 from the rate limiter)
   }
   if (!response.ok) {
-    if (response.status === 401) {
-      router.push('/login')
-      return Promise.reject({ status: 401, message: 'Unauthorized' })
+    // A failed login is reported to the login form instead
+    if (AUTH_ERROR_STATUSES.includes(response.status) && url !== AUTH_URL) {
+      redirectToLogin()
+      // The page is replaced by the login form, so callers are left waiting
+      // instead of showing an error for a moment
+      return new Promise<never>(() => {})
     }
 
     const error: ApiErrorResponse = {
@@ -49,4 +66,10 @@ async function handleResponse(response: Response) {
     return Promise.reject(error)
   }
   return data
+}
+
+function redirectToLogin() {
+  const current = router.currentRoute.value
+  if (current.path === LOGIN_PATH) return
+  router.replace({ path: LOGIN_PATH, query: { redirect: current.fullPath } })
 }

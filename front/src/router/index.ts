@@ -9,6 +9,7 @@ import NetworksView from '@/views/docker/NetworksView.vue'
 import NetworkDetailsView from '@/views/docker/NetworkDetailsView.vue'
 import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
+import NetworkView from '@/views/NetworkView.vue'
 import SettingsView from '@/views/SettingsView.vue'
 import { createRouter, createWebHistory } from 'vue-router'
 
@@ -21,6 +22,7 @@ const routes = [
   { path: '/login', meta: { layout: Layout.Blank }, component: LoginView },
   { path: '/', component: HomeView },
   { path: '/settings', component: SettingsView },
+  { path: '/network', component: NetworkView },
   {
     path: '/docker',
     component: DockerView,

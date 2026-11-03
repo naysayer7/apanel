@@ -3,6 +3,7 @@ package handlers
 import (
 	"apanel/internal/auth"
 	"apanel/internal/collectors"
+	"apanel/internal/collectors/sockets"
 	"apanel/internal/handlers/docker"
 	"apanel/internal/helpers"
 	"apanel/internal/middleware"
@@ -12,7 +13,6 @@ import (
 
 	"github.com/shirou/gopsutil/v4/host"
 	"github.com/shirou/gopsutil/v4/mem"
-	"github.com/shirou/gopsutil/v4/net"
 	"github.com/shirou/gopsutil/v4/sensors"
 )
 
@@ -31,7 +31,8 @@ func RegisterApiHandlers(server *http.ServeMux) {
 	server.HandleFunc("GET /api/host-info", apiMiddleware(hostInfoHandler, limiter, false))
 	server.HandleFunc("GET /api/system-stats", apiMiddleware(cpuInfoHandler, limiter, false))
 	server.HandleFunc("GET /api/sensors", apiMiddleware(sensorsHandler, limiter, false))
-	server.HandleFunc("GET /api/io-counters", apiMiddleware(ioCountersHandler, limiter, false))
+	server.HandleFunc("GET /api/network/interfaces", apiMiddleware(networkInterfacesHandler, limiter, false))
+	server.HandleFunc("GET /api/network/sockets", apiMiddleware(socketsHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/info", apiMiddleware(docker.ApiDockerInfoHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/containers", apiMiddleware(docker.ApiDockerContainersSummaryHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/containers/{id}", apiMiddleware(docker.ApiDockerContainerInspectHandler, limiter, false))
@@ -82,14 +83,17 @@ func sensorsHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(stats)
 }
 
-func ioCountersHandler(w http.ResponseWriter, r *http.Request) {
-	pernic := r.URL.Query().Has("pernic")
-	stats, err := net.IOCounters(pernic)
+func networkInterfacesHandler(w http.ResponseWriter, r *http.Request) {
+	json.NewEncoder(w).Encode(collectors.GetNetworkInterfaces())
+}
+
+func socketsHandler(w http.ResponseWriter, r *http.Request) {
+	list, err := sockets.List()
 	if err != nil {
-		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to get I/O counters data", err.Error())
+		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to list sockets", err.Error())
 		return
 	}
-	json.NewEncoder(w).Encode(stats)
+	json.NewEncoder(w).Encode(list)
 }
 
 func authHandler(w http.ResponseWriter, r *http.Request) {

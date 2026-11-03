@@ -23,6 +23,7 @@ func main() {
 
 	go StartServer(*address)
 	collectors.StartLoadCollector()
+	collectors.StartNetworkCollector()
 	collectors.StartDockerCollector()
 	select {}
 }
