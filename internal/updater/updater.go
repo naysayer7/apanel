@@ -69,14 +69,18 @@ var (
 	checkedAt time.Time
 	checkErr  error
 	// Held while an update is being applied
-	applying sync.Mutex
-	client   = &http.Client{Timeout: 5 * time.Minute}
+	applying       sync.Mutex
+	disabledReason string
+	client         = &http.Client{Timeout: 5 * time.Minute}
 )
 
 // GetStatus returns the update status, checking GitHub if the last check is older than an hour or force is set.
 func GetStatus(ctx context.Context, force bool) Status {
 	mutex.Lock()
 	defer mutex.Unlock()
+	if disabledReason != "" {
+		return Status{Current: version.Version, CannotUpdate: disabledReason}
+	}
 	if force || time.Since(checkedAt) > checkCacheTime {
 		release, err := fetchLatest(ctx)
 		checkedAt = time.Now()
@@ -99,7 +103,17 @@ func GetStatus(ctx context.Context, force bool) Status {
 	return status
 }
 
+// Disable prevents updates, giving the reason to show instead.
+func Disable(reason string) {
+	mutex.Lock()
+	defer mutex.Unlock()
+	disabledReason = reason
+}
+
 func canUpdate() error {
+	if disabledReason != "" {
+		return errors.New(disabledReason)
+	}
 	if version.Version == version.Dev {
 		return errors.New("This is a development build, update it from the sources")
 	}

@@ -45,3 +45,6 @@ tmp/
 build/
 .vscode/
 config.json
+# Frontend copied in by the build to be embedded
+/internal/webui/dist/*
+!/internal/webui/dist/README

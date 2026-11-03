@@ -33,6 +33,8 @@ func RegisterApiHandlers(server *http.ServeMux, publicDir string) {
 	limiter := middleware.MakeLimiter(10, 1*time.Second)
 
 	server.HandleFunc("POST /api/auth", apiMiddleware(authHandler, limiter, true))
+	// Opened by the browser directly, so it answers with a redirect or plain text instead of JSON
+	server.HandleFunc("GET /api/auth/token", limiter.Middleware(tokenAuthHandler))
 	server.HandleFunc("GET /api/host-info", apiMiddleware(hostInfoHandler, limiter, false))
 	server.HandleFunc("GET /api/system-stats", apiMiddleware(cpuInfoHandler, limiter, false))
 	server.HandleFunc("GET /api/sensors", apiMiddleware(sensorsHandler, limiter, false))
@@ -196,12 +198,7 @@ func authHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.SetCookie(w, &http.Cookie{
-		Name:     "sessionId",
-		Value:    sessionId,
-		MaxAge:   3600 * 24 * 30,
-		HttpOnly: true,
-	})
+	setSessionCookie(w, sessionId)
 
 	json.NewEncoder(w).Encode(map[string]string{
 		"message": "Authentication successful",
@@ -224,4 +221,26 @@ func apiMiddleware(next middleware.RequestHandler, limiter *middleware.Limiter, 
 			),
 		),
 	)
+}
+
+// tokenAuthHandler logs in with the one-time token of session mode and opens the panel.
+func tokenAuthHandler(w http.ResponseWriter, r *http.Request) {
+	sessionId := auth.AuthenticateToken(r.URL.Query().Get("token"))
+	if sessionId == "" {
+		http.Error(w, "This login link is invalid or was already used. Start a new session.", http.StatusUnauthorized)
+		return
+	}
+	setSessionCookie(w, sessionId)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func setSessionCookie(w http.ResponseWriter, sessionId string) {
+	http.SetCookie(w, &http.Cookie{
+		Name:  "sessionId",
+		Value: sessionId,
+		// Without a path, the cookie would only be sent to the directory of the login URL
+		Path:     "/",
+		MaxAge:   3600 * 24 * 30,
+		HttpOnly: true,
+	})
 }

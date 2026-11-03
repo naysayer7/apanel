@@ -7,6 +7,7 @@ import (
 	"apanel/internal/handlers"
 	"apanel/internal/updater"
 	"apanel/internal/version"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -16,41 +17,73 @@ import (
 
 const (
 	DEFAULT_LISTEN_ADDR = "127.0.0.1:3000"
-	// Static files of the frontend, relative to the working directory
+	// Static files of the frontend, relative to the working directory.
+	// Without it, the frontend embedded in the binary is served.
 	PUBLIC_DIR = "public"
 )
 
 func main() {
 	address := flag.String("addr", DEFAULT_LISTEN_ADDR, "Address to listen on")
+	socket := flag.String("socket", "", "Listen on this Unix socket instead of -addr")
 	printVersion := flag.Bool("version", false, "Print the version and exit")
+	session := flag.Bool("session", false, "Session mode: log in with the token of -token-file instead of a password, "+
+		"don't use config.json nor update automatically (see scripts/apanel-ssh)")
+	tokenFile := flag.String("token-file", "", "With -session: file holding the one-time login token, deleted once read")
+	removeExe := flag.Bool("remove-executable", false, "With -session: delete the executable once started")
 	flag.Parse()
 	if *printVersion {
 		fmt.Println(version.Version)
 		return
 	}
-	config.Parse()
-	auth.SetPassword(config.Cfg.Password)
 	log.Printf("apanel %s", version.Version)
 
-	go StartServer(*address)
+	if *session {
+		token, err := readToken(*tokenFile)
+		if err != nil {
+			log.Fatal("Error reading the login token: ", err)
+		}
+		auth.SetLoginToken(token)
+		updater.Disable("This is a temporary session, update the installed panel or the binary it was started from")
+		if *removeExe {
+			removeExecutable()
+		}
+	} else {
+		config.Parse()
+		auth.SetPassword(config.Cfg.Password)
+	}
+
+	var ln net.Listener
+	var err error
+	if *socket != "" {
+		ln, err = listenUnix(*socket)
+	} else {
+		ln, err = net.Listen("tcp4", *address)
+	}
+	if err != nil {
+		log.Fatal("Error starting listener: ", err)
+	}
+	if *session {
+		exitWithSession(ln)
+	}
+
+	go StartServer(ln)
 	collectors.StartLoadCollector()
 	collectors.StartNetworkCollector()
 	collectors.StartDockerCollector()
-	updater.StartAutoUpdater(PUBLIC_DIR, config.AutoUpdate)
+	if !*session {
+		updater.StartAutoUpdater(PUBLIC_DIR, config.AutoUpdate)
+	}
 	select {}
 }
 
-func StartServer(address string) {
+func StartServer(ln net.Listener) {
 	server := http.NewServeMux()
 	handlers.RegisterStaticFiles(PUBLIC_DIR, server)
 	handlers.RegisterApiHandlers(server, PUBLIC_DIR)
 
-	ln, err := net.Listen("tcp4", address)
-	if err != nil {
-		log.Fatal("Error starting listener: ", err)
-	}
-	log.Printf("Starting server on http://%s\n", address)
-	if err := http.Serve(ln, server); err != nil {
+	log.Printf("Starting server on %s", ln.Addr())
+	// A closed listener means the session is ending, see exitWithSession
+	if err := http.Serve(ln, server); err != nil && !errors.Is(err, net.ErrClosed) {
 		log.Fatal("Error serving:", err)
 	}
 }

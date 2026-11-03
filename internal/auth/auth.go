@@ -2,6 +2,7 @@ package auth
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"math/big"
 	"sync"
 	"time"
@@ -15,8 +16,10 @@ type Session struct {
 
 var (
 	passwordHash string
-	sessions     = make(map[string]Session)
-	mutex        = sync.RWMutex{}
+	// One-time login token of session mode, empty once used
+	loginToken string
+	sessions   = make(map[string]Session)
+	mutex      = sync.RWMutex{}
 )
 
 func Authenticate(password string) string {
@@ -31,6 +34,28 @@ func Authenticate(password string) string {
 	sessionId := rand.Text()
 	sessions[sessionId] = Session{LoggedInAt: now}
 
+	return sessionId
+}
+
+// SetLoginToken sets a token that logs in once, for session mode where there is no password.
+func SetLoginToken(token string) {
+	mutex.Lock()
+	defer mutex.Unlock()
+	loginToken = token
+}
+
+// AuthenticateToken exchanges the login token for a session ID. It works only once,
+// and returns "" for a wrong or already used token.
+func AuthenticateToken(token string) string {
+	mutex.Lock()
+	defer mutex.Unlock()
+	if loginToken == "" || subtle.ConstantTimeCompare([]byte(token), []byte(loginToken)) != 1 {
+		return ""
+	}
+	loginToken = ""
+
+	sessionId := rand.Text()
+	sessions[sessionId] = Session{LoggedInAt: time.Now().Unix()}
 	return sessionId
 }
 
