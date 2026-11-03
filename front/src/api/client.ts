@@ -32,7 +32,9 @@ async function handleResponse(response: Response) {
   let data = null
   try {
     data = await response.json()
-  } catch (error) {}
+  } catch {
+    // Not every response has a JSON body (e.g. 429 from the rate limiter)
+  }
   if (!response.ok) {
     if (response.status === 401) {
       router.push('/login')
@@ -41,8 +43,8 @@ async function handleResponse(response: Response) {
 
     const error: ApiErrorResponse = {
       status: response.status,
-      message: data.message || 'An error occurred',
-      details: data.details || undefined,
+      message: data?.message || response.statusText || 'An error occurred',
+      details: data?.details || undefined,
     }
     return Promise.reject(error)
   }
