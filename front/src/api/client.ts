@@ -13,8 +13,9 @@ export interface ApiErrorResponse {
   details?: string
 }
 
-export async function get(url: string) {
-  return request(url, { method: 'GET' })
+/** A cancelled `signal` rejects with the browser's AbortError, not an ApiErrorResponse */
+export async function get(url: string, signal?: AbortSignal) {
+  return request(url, { method: 'GET', signal })
 }
 
 export async function post(url: string, body: unknown) {
@@ -64,6 +65,8 @@ async function request(url: string, init: RequestInit) {
   try {
     response = await fetch(API_BASE_URL + url, init)
   } catch (e) {
+    // Cancelled by the caller, who knows it isn't a server problem
+    if (init.signal?.aborted) return Promise.reject(e)
     const error: ApiErrorResponse = {
       status: 0,
       message: 'Server is unreachable',

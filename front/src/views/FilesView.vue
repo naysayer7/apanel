@@ -2,12 +2,15 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  deleteFiles,
   downloadUrl,
+  getDiskUsage,
   joinPath,
   listFiles,
   uploadFiles,
   type FileEntry,
   type Listing,
+  type Usage,
 } from '@/api/files'
 import type { ApiErrorResponse } from '@/api/client'
 import { formatBytes } from '@/utils/string'
@@ -29,18 +32,32 @@ const sortDesc = ref(false)
 const pathInput = ref('')
 
 const upload = ref<{ count: number; progress: number; controller: AbortController }>()
-const uploadMessage = ref('')
+const message = ref('')
 const dragging = ref(false)
 const fileInput = ref<HTMLInputElement>()
+/** Names of the selected entries of the current directory */
+const selected = ref(new Set<string>())
+const deleting = ref(false)
+/** Measured disk usage of the subdirectories of the current directory, by name */
+const usages = ref(new Map<string, Usage>())
+/** Disk usage of the current directory itself */
+const total = ref<Usage>()
+/** Running measurements by subdirectory name, '' for the whole current directory */
+const measuring = ref(new Map<string, AbortController>())
 
 /** The directory is kept in the URL, so that back/forward and reloads work */
 const currentPath = computed(() => (typeof route.query.path === 'string' ? route.query.path : ''))
 
 async function load() {
+  // Sizes measured before are outdated after an upload, a deletion or a refresh
+  stopMeasuring()
   loading.value = true
   try {
     listing.value = await listFiles(currentPath.value)
     error.value = undefined
+    // Entries deleted or renamed meanwhile drop out of the selection
+    const names = new Set(listing.value.entries.map((e) => e.name))
+    selected.value = new Set([...selected.value].filter((name) => names.has(name)))
     pathInput.value = listing.value.path
   } catch (e) {
     error.value = e as ApiErrorResponse
@@ -50,10 +67,17 @@ async function load() {
   }
 }
 
-watch(currentPath, load, { immediate: true })
+watch(
+  currentPath,
+  () => {
+    selected.value = new Set()
+    load()
+  },
+  { immediate: true },
+)
 
 function open(path: string) {
-  uploadMessage.value = ''
+  message.value = ''
   router.push({ query: { ...route.query, path } })
 }
 
@@ -74,6 +98,60 @@ const crumbs = computed(() => {
   return result
 })
 
+function stopMeasuring() {
+  for (const controller of measuring.value.values()) controller.abort()
+  measuring.value = new Map()
+  usages.value = new Map()
+  total.value = undefined
+}
+
+/** Measures a subdirectory, or with no name the current directory and all its subdirectories */
+async function measure(name = '') {
+  const dir = listing.value?.path
+  if (!dir || measuring.value.has(name)) return
+  const controller = new AbortController()
+  measuring.value.set(name, controller)
+  try {
+    const report = await getDiskUsage(name ? joinPath(dir, name) : dir, controller.signal)
+    if (name) {
+      usages.value.set(name, report)
+    } else {
+      total.value = report
+      for (const [child, usage] of Object.entries(report.children)) usages.value.set(child, usage)
+    }
+  } catch (e) {
+    if (!controller.signal.aborted) error.value = e as ApiErrorResponse
+  } finally {
+    // A newer measurement of the same entry may have replaced this one
+    if (measuring.value.get(name) === controller) measuring.value.delete(name)
+  }
+}
+
+function isMeasuring(name: string): boolean {
+  return measuring.value.has(name) || measuring.value.has('')
+}
+
+/** "≥" when parts couldn't be read: the size is a lower bound */
+function usageLabel(u: Usage): string {
+  return (u.skipped ? '≥ ' : '') + formatBytes(u.size)
+}
+
+function usageTitle(u: Usage): string {
+  const lines = [
+    `Disk usage ${formatBytes(u.size)}, like du -x`,
+    `Apparent size ${formatBytes(u.apparentSize)}`,
+    `${u.files} files, ${u.dirs} folders`,
+  ]
+  if (u.skipped) lines.push(`${u.skipped} unreadable, not counted: the size is at least this`)
+  if (u.mounts) lines.push(`${u.mounts} mounted filesystems inside, not counted`)
+  return lines.join('\n')
+}
+
+/** Size used for sorting: measured usage for directories, -1 until measured */
+function sizeOf(e: FileEntry): number {
+  return isDir(e) ? (usages.value.get(e.name)?.size ?? -1) : e.size
+}
+
 function isDir(e: FileEntry): boolean {
   return e.type === 'dir' || (e.type === 'symlink' && e.targetType === 'dir')
 }
@@ -92,13 +170,61 @@ const entries = computed(() => {
     // Directories stay on top in every order
     if (isDir(a) !== isDir(b)) return isDir(a) ? -1 : 1
     let order = 0
-    if (sortKey.value === 'size') order = a.size - b.size
+    if (sortKey.value === 'size') order = sizeOf(a) - sizeOf(b)
     else if (sortKey.value === 'modified') order = Date.parse(a.modified) - Date.parse(b.modified)
     return (
       order * direction || a.name.localeCompare(b.name) * (sortKey.value === 'name' ? direction : 1)
     )
   })
 })
+
+/** Selected entries that are shown: hiding dotfiles also keeps them out of a deletion */
+const selectedEntries = computed(() => entries.value.filter((e) => selected.value.has(e.name)))
+const allSelected = computed(
+  () => entries.value.length > 0 && selectedEntries.value.length === entries.value.length,
+)
+
+function toggle(name: string) {
+  const next = new Set(selected.value)
+  if (!next.delete(name)) next.add(name)
+  selected.value = next
+}
+
+function toggleAll() {
+  selected.value = allSelected.value ? new Set() : new Set(entries.value.map((e) => e.name))
+}
+
+async function deleteSelected() {
+  const dir = listing.value?.path
+  const targets = selectedEntries.value
+  if (!dir || targets.length === 0) return
+
+  const shown = 10
+  const names = targets.slice(0, shown).map((e) => (e.type === 'dir' ? `${e.name}/` : e.name))
+  if (targets.length > shown) names.push(`and ${targets.length - shown} more`)
+  const notes = []
+  if (targets.some((e) => e.type === 'dir'))
+    notes.push('Folders are deleted with everything inside.')
+  if (targets.some((e) => e.type === 'symlink'))
+    notes.push('Links are deleted, not what they point to.')
+  const question =
+    `Delete ${targets.length} item${targets.length === 1 ? '' : 's'} from ${dir}?\n\n` +
+    `${names.join('\n')}\n\n${notes.join(' ')} This can't be undone.`
+  if (!confirm(question)) return
+
+  deleting.value = true
+  message.value = ''
+  try {
+    await deleteFiles(targets.map((e) => joinPath(dir, e.name)))
+    message.value = `Deleted ${targets.length} item${targets.length === 1 ? '' : 's'}`
+  } catch (e) {
+    error.value = e as ApiErrorResponse
+  } finally {
+    deleting.value = false
+    // Some items may have been deleted before a failure
+    load()
+  }
+}
 
 const hiddenCount = computed(
   () => (listing.value?.entries ?? []).filter((e) => e.name.startsWith('.')).length,
@@ -121,7 +247,7 @@ function sortArrow(key: SortKey) {
 async function startUpload(files: File[]) {
   const dir = listing.value?.path
   if (!dir || files.length === 0 || upload.value) return
-  uploadMessage.value = ''
+  message.value = ''
 
   const existing = new Set(listing.value?.entries.map((e) => e.name))
   const conflicts = files.filter((f) => existing.has(f.name)).map((f) => f.name)
@@ -139,7 +265,7 @@ async function startUpload(files: File[]) {
       },
       controller.signal,
     )
-    uploadMessage.value = `Uploaded ${result.saved.length} file${result.saved.length === 1 ? '' : 's'}`
+    message.value = `Uploaded ${result.saved.length} file${result.saved.length === 1 ? '' : 's'}`
   } catch (e) {
     error.value = e as ApiErrorResponse
   } finally {
@@ -165,7 +291,7 @@ function onDrop(event: DragEvent) {
     .map((item) => item.getAsFile())
     .filter((f): f is File => f !== null)
   if (folders.length) {
-    uploadMessage.value = "Folders can't be uploaded, only files"
+    message.value = "Folders can't be uploaded, only files"
   }
   startUpload(files)
 }
@@ -186,7 +312,23 @@ const permissionsHint =
         Up
       </button>
       <button class="secondary" :disabled="loading" @click="load">Refresh</button>
+      <button
+        class="secondary"
+        :disabled="!listing || measuring.has('')"
+        title="Disk usage of every folder here, like du -x -d 1"
+        @click="measure()"
+      >
+        Calculate sizes
+      </button>
       <button :disabled="!listing || !!upload" @click="fileInput?.click()">Upload</button>
+      <button
+        v-if="selectedEntries.length"
+        class="danger"
+        :disabled="deleting"
+        @click="deleteSelected"
+      >
+        Delete ({{ selectedEntries.length }})
+      </button>
       <input ref="fileInput" type="file" multiple hidden @change="onFilesPicked" />
     </div>
 
@@ -195,6 +337,13 @@ const permissionsHint =
         <span v-if="i > 1" class="muted">/</span>
         <a href="#" @click.prevent="open(crumb.path)">{{ crumb.name }}</a>
       </template>
+      <span v-if="total" class="muted total" :title="usageTitle(total)">
+        · Total {{ usageLabel(total) }}
+      </span>
+      <span v-else-if="measuring.has('')" class="muted total">
+        · Calculating sizes...
+        <a href="#" @click.prevent="measuring.get('')?.abort()">Cancel</a>
+      </span>
       <label class="hidden-toggle">
         <input v-model="showHidden" type="checkbox" />
         Show hidden
@@ -210,7 +359,7 @@ const permissionsHint =
       <span class="mono">{{ Math.round(upload.progress * 100) }}%</span>
       <button class="secondary" @click="upload.controller.abort()">Cancel</button>
     </div>
-    <div v-else-if="uploadMessage" class="muted">{{ uploadMessage }}</div>
+    <div v-else-if="message" class="muted">{{ message }}</div>
 
     <div
       v-if="listing"
@@ -222,6 +371,16 @@ const permissionsHint =
       <table class="data-table">
         <thead>
           <tr>
+            <th class="check">
+              <input
+                type="checkbox"
+                aria-label="Select all"
+                :checked="allSelected"
+                :indeterminate="selectedEntries.length > 0 && !allSelected"
+                :disabled="entries.length === 0"
+                @change="toggleAll"
+              />
+            </th>
             <th class="sortable" @click="sortBy('name')">
               Name <span class="arrow">{{ sortArrow('name') }}</span>
             </th>
@@ -237,7 +396,15 @@ const permissionsHint =
           </tr>
         </thead>
         <tbody>
-          <tr v-for="e in entries" :key="e.name">
+          <tr v-for="e in entries" :key="e.name" :class="{ selected: selected.has(e.name) }">
+            <td class="check">
+              <input
+                type="checkbox"
+                :aria-label="`Select ${e.name}`"
+                :checked="selected.has(e.name)"
+                @change="toggle(e.name)"
+              />
+            </td>
             <td class="name">
               <a
                 v-if="isDir(e)"
@@ -252,7 +419,23 @@ const permissionsHint =
                 <span v-if="!e.targetType" class="broken">(broken)</span>
               </span>
             </td>
-            <td class="num mono">{{ isDir(e) ? '' : formatBytes(e.size) }}</td>
+            <td class="num mono size">
+              <template v-if="e.type === 'dir'">
+                <span v-if="usages.get(e.name)" :title="usageTitle(usages.get(e.name)!)">
+                  {{ usageLabel(usages.get(e.name)!) }}
+                </span>
+                <span v-else-if="isMeasuring(e.name)" class="muted">...</span>
+                <a
+                  v-else
+                  href="#"
+                  class="calculate"
+                  title="Disk usage of this folder, like du -x"
+                  @click.prevent="measure(e.name)"
+                  >Calculate</a
+                >
+              </template>
+              <template v-else-if="!isDir(e)">{{ formatBytes(e.size) }}</template>
+            </td>
             <td class="mono" :title="e.mode">{{ e.permissions }}</td>
             <td>
               {{ e.user }}<span class="muted">:{{ e.group }}</span>
@@ -273,7 +456,7 @@ const permissionsHint =
             </td>
           </tr>
           <tr v-if="entries.length === 0">
-            <td colspan="6" class="muted">
+            <td colspan="7" class="muted">
               {{ hiddenCount ? 'Only hidden files here' : 'Empty directory' }}
             </td>
           </tr>
@@ -368,6 +551,14 @@ h2 {
   display: block;
 }
 
+.check {
+  width: 1%;
+}
+
+.data-table tbody tr.selected {
+  background-color: var(--lighter-bg-color);
+}
+
 .sortable {
   cursor: pointer;
   user-select: none;
@@ -395,8 +586,18 @@ h2 {
   text-align: right;
 }
 
-.nowrap {
+.nowrap,
+.size {
   white-space: nowrap;
+}
+
+.calculate {
+  font-family: inherit;
+  font-size: 0.85em;
+}
+
+.total {
+  margin-left: 8px;
 }
 
 .muted {

@@ -1,4 +1,4 @@
-import { get, postWithProgress } from './client'
+import { get, post, postWithProgress } from './client'
 
 /** "other": devices, FIFOs and sockets, which can't be downloaded */
 export type FileType = 'file' | 'dir' | 'symlink' | 'other'
@@ -61,4 +61,37 @@ export async function uploadFiles(
 /** Joins a directory and a name, also for the root */
 export function joinPath(dir: string, name: string): string {
   return dir === '/' ? `/${name}` : `${dir}/${name}`
+}
+
+/**
+ * Deletes files and directories, directories with everything inside. Every path is tried,
+ * the error lists all that failed.
+ */
+export async function deleteFiles(paths: string[]): Promise<void> {
+  await post('/files/delete', { paths })
+}
+
+/** Disk usage of a directory tree, counted like du -x */
+export interface Usage {
+  /** Bytes of allocated blocks, what du shows */
+  size: number
+  /** Sum of the file sizes, du --apparent-size */
+  apparentSize: number
+  files: number
+  dirs: number
+  /** Entries that couldn't be read: the sizes are lower bounds */
+  skipped: number
+  /** Mounted filesystems inside, not entered */
+  mounts: number
+}
+
+export interface UsageReport extends Usage {
+  path: string
+  /** Usage of each direct subdirectory, like du -d 1 */
+  children: Record<string, Usage>
+}
+
+/** Measures a directory and its subdirectories. It may take long, cancel it with `signal`. */
+export async function getDiskUsage(path: string, signal?: AbortSignal): Promise<UsageReport> {
+  return (await get(`/files/usage?path=${encodeURIComponent(path)}`, signal)) as UsageReport
 }

@@ -48,6 +48,9 @@ func RegisterApiHandlers(server *http.ServeMux, publicDir string) {
 	// Transfers skip the gzip and JSON middlewares: they stream files, which may also be large
 	server.HandleFunc("GET /api/files/download", transferMiddleware(filesDownloadHandler, limiter))
 	server.HandleFunc("POST /api/files/upload", transferMiddleware(filesUploadHandler, limiter))
+	server.HandleFunc("POST /api/files/delete", apiMiddleware(filesDeleteHandler, limiter, false))
+	// Without the slow request warning: measuring a large tree takes long by nature
+	server.HandleFunc("GET /api/files/usage", transferMiddleware(filesUsageHandler, limiter))
 	server.HandleFunc("GET /api/update", apiMiddleware(updateStatusHandler, limiter, false))
 	server.HandleFunc("POST /api/update/apply", apiMiddleware(updateApplyHandler(publicDir), limiter, false))
 	server.HandleFunc("POST /api/update/auto", apiMiddleware(updateAutoHandler, limiter, false))
@@ -258,6 +261,38 @@ func filesUploadHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	json.NewEncoder(w).Encode(map[string][]string{"saved": saved})
+}
+
+// filesUsageHandler measures the disk usage of a directory and of each subdirectory, like du -x -d 1.
+// The walk stops when the client cancels the request.
+func filesUsageHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	report, err := files.DiskUsage(r.Context(), r.URL.Query().Get("path"))
+	if r.Context().Err() != nil {
+		return
+	}
+	if err != nil {
+		helpers.WriteErrorResponse(w, files.HTTPStatus(err), "Failed to measure the directory", err.Error())
+		return
+	}
+	json.NewEncoder(w).Encode(report)
+}
+
+// filesDeleteHandler deletes files and directories. Every path is tried, the errors of all
+// failed ones are reported together.
+func filesDeleteHandler(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Paths []string `json:"paths"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		helpers.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request body", err.Error())
+		return
+	}
+	if err := files.Delete(req.Paths); err != nil {
+		helpers.WriteErrorResponse(w, files.HTTPStatus(err), "Failed to delete", err.Error())
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]string{"message": "OK"})
 }
 
 // tokenAuthHandler logs in with the one-time token of session mode and opens the panel.

@@ -32,7 +32,8 @@ func HTTPStatus(err error) int {
 	case errors.Is(err, ErrExists):
 		return http.StatusConflict
 	case errors.Is(err, fs.ErrPermission), errors.Is(err, ErrNotDir), errors.Is(err, ErrNotRegular),
-		errors.Is(err, ErrInvalidName), errors.Is(err, syscall.EISDIR):
+		errors.Is(err, ErrInvalidName), errors.Is(err, syscall.EISDIR),
+		errors.Is(err, ErrProtected), errors.Is(err, ErrMountPoint), errors.Is(err, syscall.ENOTEMPTY):
 		return http.StatusBadRequest
 	}
 	return http.StatusInternalServerError
