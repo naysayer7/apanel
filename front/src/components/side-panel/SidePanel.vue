@@ -6,6 +6,7 @@ const route = useRoute()
 const items = [
   { name: 'Processes', path: '/processes' },
   { name: 'Network', path: '/network' },
+  { name: 'Sensors', path: '/sensors' },
   { name: 'Cron', path: '/cron' },
   { name: 'Docker', path: '/docker' },
   { name: 'Settings', path: '/settings' },

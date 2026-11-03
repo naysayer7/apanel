@@ -5,6 +5,7 @@ import (
 	"apanel/internal/collectors"
 	"apanel/internal/collectors/cron"
 	"apanel/internal/collectors/processes"
+	"apanel/internal/collectors/sensors"
 	"apanel/internal/collectors/sockets"
 	"apanel/internal/config"
 	"apanel/internal/handlers/docker"
@@ -18,7 +19,6 @@ import (
 
 	"github.com/shirou/gopsutil/v4/host"
 	"github.com/shirou/gopsutil/v4/mem"
-	"github.com/shirou/gopsutil/v4/sensors"
 )
 
 type SystemStatsResponse struct {
@@ -86,12 +86,12 @@ func hostInfoHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func sensorsHandler(w http.ResponseWriter, r *http.Request) {
-	stats, err := sensors.SensorsTemperatures()
+	chips, err := sensors.List()
 	if err != nil {
-		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to get sensor data", err.Error())
+		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to read sensors", err.Error())
 		return
 	}
-	json.NewEncoder(w).Encode(stats)
+	json.NewEncoder(w).Encode(chips)
 }
 
 func networkInterfacesHandler(w http.ResponseWriter, r *http.Request) {

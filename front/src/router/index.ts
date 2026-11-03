@@ -11,6 +11,7 @@ import NetworkDetailsView from '@/views/docker/NetworkDetailsView.vue'
 import LoginView from '@/views/LoginView.vue'
 import NetworkView from '@/views/NetworkView.vue'
 import ProcessesView from '@/views/ProcessesView.vue'
+import SensorsView from '@/views/SensorsView.vue'
 import SettingsView from '@/views/SettingsView.vue'
 import { createRouter, createWebHistory } from 'vue-router'
 
@@ -25,6 +26,7 @@ const routes = [
   { path: '/', redirect: '/processes' },
   { path: '/settings', component: SettingsView },
   { path: '/network', component: NetworkView },
+  { path: '/sensors', component: SensorsView },
   { path: '/processes', component: ProcessesView },
   { path: '/cron', component: CronView },
   {
