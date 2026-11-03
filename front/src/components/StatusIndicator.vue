@@ -1,11 +1,12 @@
 <script setup lang="ts">
 defineProps<{
-  state: 'running' | 'exited' | 'paused' | 'restarting' | 'dead'
+  state: 'green' | 'red' | 'yellow' | 'blue' | 'gray',
+  tooltip?: string
 }>()
 </script>
 
 <template>
-  <span :class="state"></span>
+  <span :class="state" :title="tooltip"></span>
 </template>
 
 <style scoped>
@@ -25,23 +26,23 @@ span {
   transition: background-color var(--transition-duration) ease-in-out;
 }
 
-.running {
+.green {
   background-color: var(--success-color);
 }
 
-.exited {
+.red {
   background-color: var(--danger-color);
 }
 
-.paused {
+.yellow {
   background-color: var(--warning-color);
 }
 
-.restarting {
-  background-color: var(--warning-color);
+.blue {
+  background-color: var(--info-color);
 }
 
-.dead {
-  background-color: var(--danger-color);
+.gray {
+  background-color: var(--secondary-color);
 }
 </style>

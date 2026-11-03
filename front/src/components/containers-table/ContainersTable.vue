@@ -1,23 +1,27 @@
 <script setup lang="ts">
-import type { DockerContainerSummary } from '@/api/docker/docker.ts'
-import TableRow from './TableRow.vue'
+import LoaderBlock from '../LoaderBlock.vue'
+import ProjectRow from './ProjectRow.vue'
+import { useDockerContainers } from '@/stores/docker-containers'
 
-defineProps<{
-  dockerSummaries: Record<string, DockerContainerSummary> | undefined
-}>()
+const dockerStore = useDockerContainers()
 </script>
 
 <template>
-  <table>
-    <thead>
-      <tr>
-        <th><!-- state indicator --></th>
-        <th>Container</th>
-        <th><!-- buttons --></th>
-      </tr>
-    </thead>
-    <tbody>
-      <TableRow v-for="summary in dockerSummaries" :key="summary.id" :summary="summary" />
-    </tbody>
-  </table>
+  <div v-if="dockerStore.containers" class="containers-table">
+    <ProjectRow
+      v-for="[project, containerIds] in dockerStore.composeMap.entries()"
+      :key="project"
+      :project="project"
+      :containers="containerIds.map((id) => dockerStore.containers![id]!)"
+    />
+  </div>
+  <LoaderBlock v-else message="Loading containers..." />
 </template>
+
+<style scoped>
+.containers-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+</style>

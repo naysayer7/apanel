@@ -1,15 +1,24 @@
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, computed, reactive } from 'vue'
 import { defineStore } from 'pinia'
-import {
-  getDockerContainersSummary,
-  type DockerContainersSummaryResponse,
-} from '@/api/docker/docker'
+import { getDockerContainersSummary, type DockerContainerSummary } from '@/api/docker/docker'
 import type { Message } from '@/api/docker/events'
 
-export const useDockerContainersStore = defineStore('docker-container-summ', () => {
+export const useDockerContainersStore = defineStore('docker-containers', () => {
   let webSocket: WebSocket | null = null
   let users = 0
-  const dockerStats = ref<DockerContainersSummaryResponse | undefined>()
+  const containers = ref<Record<string, DockerContainerSummary> | undefined>()
+  const composeMap = computed(() => {
+    const map = new Map<string, string[]>()
+    for (const [id, container] of Object.entries(containers.value || {})) {
+      const project = container.labels?.['com.docker.compose.project'] || '<no-compose-project>'
+      if (!map.has(project)) {
+        map.set(project, [])
+      }
+      map.get(project)!.push(id)
+    }
+    return map
+  });
+
   let refreshing = false
 
   const subscribe = () => {
@@ -29,10 +38,10 @@ export const useDockerContainersStore = defineStore('docker-container-summ', () 
       console.log('Refresh already in progress, skipping')
       return
     }
-    dockerStats.value = undefined
+    containers.value = undefined
     refreshing = true
     try {
-      dockerStats.value = await getDockerContainersSummary()
+      containers.value = await getDockerContainersSummary()
     } catch (error) {
       console.error('Error refreshing Docker containers summary:', error)
     } finally {
@@ -75,11 +84,11 @@ export const useDockerContainersStore = defineStore('docker-container-summ', () 
   const disconnectWebSocket = () => {
     webSocket?.close()
     webSocket = null
-    dockerStats.value = undefined
+    containers.value = undefined
   }
 
   const handleEvent = async (message: Message) => {
-    if (!dockerStats.value) return
+    if (!containers.value) return
 
     switch (message.type) {
       case 'container':
@@ -95,24 +104,24 @@ export const useDockerContainersStore = defineStore('docker-container-summ', () 
   }
 
   function handleContainerEvent(message: Message): boolean {
-    if (message.type !== 'container' || !dockerStats.value) return false
+    if (message.type !== 'container' || !containers.value) return false
     const { action, actor } = message
     const containerId = actor.id
-    if (!dockerStats.value[containerId]) {
+    if (!containers.value[containerId]) {
       console.warn(`Container with ID "${containerId}" not found in summary`)
       return false
     }
 
     switch (action) {
       case 'start':
-        dockerStats.value[containerId].state = 'running'
+        containers.value[containerId].state = 'running'
         break
       case 'stop':
       case 'die':
-        dockerStats.value[containerId].state = 'exited'
+        containers.value[containerId].state = 'exited'
         break
       case 'cleanup':
-        // Podman sends a cleanup event when a container is stopped
+      // Podman sends a cleanup event when a container is stopped
       case 'init':
         // Podman sends an init event when a container is started
 
@@ -126,7 +135,7 @@ export const useDockerContainersStore = defineStore('docker-container-summ', () 
     return true
   }
 
-  return { stats: dockerStats, subscribe, unsubscribe }
+  return { containers, composeMap, subscribe, unsubscribe }
 })
 
 /** Use the store from a component: the WebSocket stays open while at least one component is mounted. */
