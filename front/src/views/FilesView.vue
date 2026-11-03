@@ -337,7 +337,7 @@ const permissionsHint =
         <span v-if="i > 1" class="muted">/</span>
         <a href="#" @click.prevent="open(crumb.path)">{{ crumb.name }}</a>
       </template>
-      <span v-if="total" class="muted total" :title="usageTitle(total)">
+      <span v-if="total" class="muted total hint" :title="usageTitle(total)">
         · Total {{ usageLabel(total) }}
       </span>
       <span v-else-if="measuring.has('')" class="muted total">
@@ -421,7 +421,11 @@ const permissionsHint =
             </td>
             <td class="num mono size">
               <template v-if="e.type === 'dir'">
-                <span v-if="usages.get(e.name)" :title="usageTitle(usages.get(e.name)!)">
+                <span
+                  v-if="usages.get(e.name)"
+                  class="hint"
+                  :title="usageTitle(usages.get(e.name)!)"
+                >
                   {{ usageLabel(usages.get(e.name)!) }}
                 </span>
                 <span v-else-if="isMeasuring(e.name)" class="muted">...</span>
@@ -589,6 +593,11 @@ h2 {
 .nowrap,
 .size {
   white-space: nowrap;
+}
+
+/* Sizes with details in their tooltip */
+.hint {
+  cursor: help;
 }
 
 .calculate {
