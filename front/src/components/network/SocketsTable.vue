@@ -144,9 +144,13 @@ const exposedCount = computed(() => (sockets.value ?? []).filter(isExposed).leng
           </td>
           <td class="mono muted">{{ endpoint(s.remoteAddr, s.remotePort) }}</td>
           <td>
-            <template v-if="s.pid">
+            <RouterLink
+              v-if="s.pid"
+              :to="{ path: '/processes', query: { search: String(s.pid) } }"
+              title="Show in processes"
+            >
               {{ s.process }} <span class="muted">({{ s.pid }})</span>
-            </template>
+            </RouterLink>
             <span
               v-else
               class="muted"

@@ -37,7 +37,11 @@ const pending = computed(() => props.containers.some((c) => props.pendingIds.has
 const runningCount = computed(() => props.containers.filter((c) => c.state === 'running').length)
 
 function action(action: DockerContainerAction) {
-  emit('action', action, props.containers.map((c) => c.id))
+  emit(
+    'action',
+    action,
+    props.containers.map((c) => c.id),
+  )
 }
 </script>
 

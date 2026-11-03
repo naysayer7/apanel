@@ -18,9 +18,13 @@ onMounted(async () => {
 
 useInterval(
   async () => {
-    const stats = await getSystemStats()
-    cpuUsage.value = stats.cpuUsage
-    memoryStats.value = stats.memoryStats
+    try {
+      const stats = await getSystemStats()
+      cpuUsage.value = stats.cpuUsage
+      memoryStats.value = stats.memoryStats
+    } catch {
+      // Keeps the last values, the page shows the error of its own requests
+    }
   },
   500,
   true,
@@ -28,7 +32,7 @@ useInterval(
 </script>
 
 <template>
-  <div class="home-wrapper">
+  <div class="system-overview">
     <HostInfo :info="hostInfo" />
     <CpuUsage :cpuUsage="cpuUsage" />
     <MemoryUsage :stats="memoryStats" />
@@ -36,7 +40,7 @@ useInterval(
 </template>
 
 <style scoped>
-.home-wrapper {
+.system-overview {
   display: flex;
   flex-direction: column;
   gap: 16px;

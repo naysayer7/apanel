@@ -1,0 +1,217 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { getCronTables, type CronTables } from '@/api/cron'
+import type { ApiErrorResponse } from '@/api/client'
+import { describeSchedule } from '@/utils/cron'
+import { formatDate, formatRelativeTime } from '@/utils/time'
+import ErrorMessage from '@/components/ErrorMessage.vue'
+import LoaderBlock from '@/components/LoaderBlock.vue'
+
+const tables = ref<CronTables>()
+const error = ref<ApiErrorResponse>()
+const loading = ref(false)
+
+async function refresh() {
+  loading.value = true
+  try {
+    tables.value = await getCronTables()
+    error.value = undefined
+  } catch (e) {
+    error.value = e as ApiErrorResponse
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(refresh)
+
+/** Soonest first, jobs without a next run (@reboot, invalid) last */
+const jobs = computed(() =>
+  [...(tables.value?.jobs ?? [])].sort(
+    (a, b) => (a.nextRun ?? Infinity) - (b.nextRun ?? Infinity) || a.source.localeCompare(b.source),
+  ),
+)
+
+const PERIOD_ORDER = ['hourly', 'daily', 'weekly', 'monthly']
+const scripts = computed(() =>
+  [...(tables.value?.scripts ?? [])].sort(
+    (a, b) =>
+      PERIOD_ORDER.indexOf(a.period) - PERIOD_ORDER.indexOf(b.period) ||
+      a.path.localeCompare(b.path),
+  ),
+)
+
+function anacronPeriod(period: string): string {
+  if (period.startsWith('@')) return describeSchedule(period) || period
+  return period === '1' ? 'Every day' : `Every ${period} days`
+}
+</script>
+
+<template>
+  <div class="cron">
+    <div class="toolbar">
+      <h2>Cron</h2>
+      <button class="secondary" :disabled="loading" @click="refresh">Refresh</button>
+    </div>
+
+    <ErrorMessage :error="error" @dismiss="error = undefined" />
+
+    <template v-if="tables">
+      <div v-for="warning in tables.warnings" :key="warning" class="notice">{{ warning }}</div>
+
+      <section>
+        <h3>Jobs</h3>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th title="As written in the crontab: minute, hour, day of month, month, day of week">
+                Schedule
+              </th>
+              <th>Next run</th>
+              <th title="User the command runs as">User</th>
+              <th>Command</th>
+              <th title="File the job is defined in">Source</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="job in jobs" :key="`${job.source}:${job.line}`">
+              <td class="nowrap">
+                <div class="mono">{{ job.schedule }}</div>
+                <div v-if="job.error" class="invalid">{{ job.error }}</div>
+                <div v-else class="muted small">{{ describeSchedule(job.schedule) }}</div>
+              </td>
+              <td class="nowrap">
+                <span v-if="job.nextRun" :title="formatDate(job.nextRun)">
+                  {{ formatRelativeTime(job.nextRun) }}
+                </span>
+                <span v-else class="muted">-</span>
+              </td>
+              <td>{{ job.user }}</td>
+              <td class="mono command">{{ job.command }}</td>
+              <td class="muted small nowrap">{{ job.source }}:{{ job.line }}</td>
+            </tr>
+            <tr v-if="jobs.length === 0">
+              <td colspan="5" class="muted">No jobs</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section v-if="scripts.length">
+        <h3
+          title="Scripts run by run-parts. On most systems hourly ones are started by cron, the others by anacron"
+        >
+          Periodic scripts
+        </h3>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Period</th>
+              <th>Script</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="script in scripts" :key="script.path">
+              <td class="capitalize">{{ script.period }}</td>
+              <td class="mono">{{ script.path }}</td>
+              <td :class="script.executable ? 'muted' : 'invalid'">
+                {{ script.executable ? '' : 'Not executable, skipped' }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section v-if="tables.anacron.length">
+        <h3
+          title="Anacron runs jobs once per period, catching up on runs missed while the machine was off. See /etc/anacrontab"
+        >
+          Anacron
+        </h3>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Job</th>
+              <th>Period</th>
+              <th title="Minutes anacron waits after it starts before running the job">Delay</th>
+              <th>Command</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="job in tables.anacron" :key="job.id">
+              <td>{{ job.id }}</td>
+              <td>{{ anacronPeriod(job.period) }}</td>
+              <td>{{ job.delay }} min</td>
+              <td class="mono command">{{ job.command }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </template>
+    <LoaderBlock v-else-if="!error" />
+  </div>
+</template>
+
+<style scoped>
+.cron {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+h2,
+h3 {
+  margin: 0;
+}
+
+h3 {
+  margin-bottom: 8px;
+}
+
+h3[title] {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  width: fit-content;
+}
+
+/* Same look as ErrorMessage, in the info color */
+.notice {
+  padding: 8px 12px;
+  border: var(--border-size) solid var(--info-color);
+  border-radius: var(--border-radius);
+}
+
+.command {
+  width: 100%;
+  word-break: break-all;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.small {
+  font-size: 0.85em;
+}
+
+.muted {
+  color: var(--secondary-text-color);
+}
+
+.invalid {
+  color: var(--danger-color);
+  font-size: 0.85em;
+}
+
+.capitalize {
+  text-transform: capitalize;
+}
+</style>

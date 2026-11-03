@@ -6,13 +6,9 @@ import {
   removeDockerImages,
   type DockerImageSummary,
 } from '@/api/docker/docker'
-import {
-  formatRelativeTime,
-  shortId,
-  splitImageRef,
-  useAction,
-  useDockerResource,
-} from '@/utils/docker'
+import { shortId, splitImageRef, useDockerResource } from '@/utils/docker'
+import { formatRelativeTime } from '@/utils/time'
+import { useAction } from '@/utils/hooks'
 import { formatBytes } from '@/utils/string'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoaderBlock from '@/components/LoaderBlock.vue'

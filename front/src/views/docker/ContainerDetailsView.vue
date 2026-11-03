@@ -6,7 +6,9 @@ import {
   type DockerContainerAction,
   type DockerInspect,
 } from '@/api/docker/docker'
-import { formatDate, shortId, useAction } from '@/utils/docker'
+import { shortId } from '@/utils/docker'
+import { formatDate } from '@/utils/time'
+import { useAction } from '@/utils/hooks'
 import InspectDetails from '@/components/docker/InspectDetails.vue'
 import PropertyList, { type Property } from '@/components/PropertyList.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
@@ -78,7 +80,11 @@ function labels(data: DockerInspect): Property[] {
 }
 
 async function action(data: DockerInspect, action: DockerContainerAction) {
-  if (action === 'remove' && !confirm(`Remove ${data.Name?.slice(1)}? Running containers will be killed.`)) return
+  if (
+    action === 'remove' &&
+    !confirm(`Remove ${data.Name?.slice(1)}? Running containers will be killed.`)
+  )
+    return
   await run(() => dockerContainersAction(action, [id], action === 'remove'))
   if (action === 'remove' && !error.value) router.push('/docker/containers')
 }
@@ -92,9 +98,13 @@ async function action(data: DockerInspect, action: DockerContainerAction) {
     :event-types="['container']"
   >
     <template #actions="{ data }">
-      <button v-if="data.State?.Running" :disabled="pending" @click="action(data, 'stop')">Stop</button>
+      <button v-if="data.State?.Running" :disabled="pending" @click="action(data, 'stop')">
+        Stop
+      </button>
       <button v-else :disabled="pending" @click="action(data, 'start')">Start</button>
-      <button class="secondary" :disabled="pending" @click="action(data, 'restart')">Restart</button>
+      <button class="secondary" :disabled="pending" @click="action(data, 'restart')">
+        Restart
+      </button>
       <button class="danger" :disabled="pending" @click="action(data, 'remove')">Remove</button>
     </template>
 

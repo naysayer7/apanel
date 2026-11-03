@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { getDockerNetworks } from '@/api/docker/docker'
-import { formatRelativeTime, shortId, useDockerResource } from '@/utils/docker'
+import { shortId, useDockerResource } from '@/utils/docker'
+import { formatRelativeTime } from '@/utils/time'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoaderBlock from '@/components/LoaderBlock.vue'
 

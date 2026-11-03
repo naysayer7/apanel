@@ -2,7 +2,7 @@
 import type { DockerContainerAction, DockerContainerSummary } from '@/api/docker/docker.ts'
 import { computed } from 'vue'
 import StatusIndicator from '../StatusIndicator.vue'
-import { formatRelativeTime } from '@/utils/docker'
+import { formatRelativeTime } from '@/utils/time'
 
 const props = defineProps<{
   container: DockerContainerSummary
@@ -16,7 +16,9 @@ const emit = defineEmits<{
 }>()
 
 const name = computed(() => {
-  return props.container.labels?.['com.docker.compose.service'] || props.container.names[0]?.slice(1)
+  return (
+    props.container.labels?.['com.docker.compose.service'] || props.container.names[0]?.slice(1)
+  )
 })
 const indicatorState = computed(() => {
   switch (props.container.state) {
@@ -64,14 +66,9 @@ function action(action: DockerContainerAction) {
     </td>
     <td class="muted">{{ container.status }}</td>
     <td>
-      <a
-        v-for="port in ports"
-        :key="port.label"
-        class="port"
-        :href="port.href"
-        target="_blank"
-        >{{ port.label }}</a
-      >
+      <a v-for="port in ports" :key="port.label" class="port" :href="port.href" target="_blank">{{
+        port.label
+      }}</a>
     </td>
     <td class="muted">{{ formatRelativeTime(container.created) }}</td>
     <td>

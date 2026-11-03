@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import { inspectDockerVolume, type DockerInspect } from '@/api/docker/docker'
-import { formatDate } from '@/utils/docker'
+import { formatDate } from '@/utils/time'
 import InspectDetails from '@/components/docker/InspectDetails.vue'
 import PropertyList, { type Property } from '@/components/PropertyList.vue'
 

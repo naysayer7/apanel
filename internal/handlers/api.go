@@ -3,6 +3,8 @@ package handlers
 import (
 	"apanel/internal/auth"
 	"apanel/internal/collectors"
+	"apanel/internal/collectors/cron"
+	"apanel/internal/collectors/processes"
 	"apanel/internal/collectors/sockets"
 	"apanel/internal/handlers/docker"
 	"apanel/internal/helpers"
@@ -33,6 +35,9 @@ func RegisterApiHandlers(server *http.ServeMux) {
 	server.HandleFunc("GET /api/sensors", apiMiddleware(sensorsHandler, limiter, false))
 	server.HandleFunc("GET /api/network/interfaces", apiMiddleware(networkInterfacesHandler, limiter, false))
 	server.HandleFunc("GET /api/network/sockets", apiMiddleware(socketsHandler, limiter, false))
+	server.HandleFunc("GET /api/processes", apiMiddleware(processesHandler, limiter, false))
+	server.HandleFunc("POST /api/processes/signal", apiMiddleware(processSignalHandler, limiter, false))
+	server.HandleFunc("GET /api/cron", apiMiddleware(cronHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/info", apiMiddleware(docker.ApiDockerInfoHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/containers", apiMiddleware(docker.ApiDockerContainersSummaryHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/containers/{id}", apiMiddleware(docker.ApiDockerContainerInspectHandler, limiter, false))
@@ -94,6 +99,35 @@ func socketsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	json.NewEncoder(w).Encode(list)
+}
+
+func processesHandler(w http.ResponseWriter, r *http.Request) {
+	snapshot, err := processes.List()
+	if err != nil {
+		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to list processes", err.Error())
+		return
+	}
+	json.NewEncoder(w).Encode(snapshot)
+}
+
+func processSignalHandler(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		PID    int    `json:"pid"`
+		Signal string `json:"signal"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		helpers.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request body", err.Error())
+		return
+	}
+	if err := processes.Signal(req.PID, req.Signal); err != nil {
+		helpers.WriteErrorResponse(w, http.StatusBadRequest, "Failed to send signal", err.Error())
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]string{"message": "OK"})
+}
+
+func cronHandler(w http.ResponseWriter, r *http.Request) {
+	json.NewEncoder(w).Encode(cron.List())
 }
 
 func authHandler(w http.ResponseWriter, r *http.Request) {

@@ -6,7 +6,9 @@ import {
   removeDockerVolumes,
   type DockerVolumeSummary,
 } from '@/api/docker/docker'
-import { formatRelativeTime, useAction, useDockerResource } from '@/utils/docker'
+import { useDockerResource } from '@/utils/docker'
+import { formatRelativeTime } from '@/utils/time'
+import { useAction } from '@/utils/hooks'
 import { formatBytes } from '@/utils/string'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoaderBlock from '@/components/LoaderBlock.vue'

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive } from 'vue'
 import { dockerContainersAction, type DockerContainerAction } from '@/api/docker/docker'
-import { useAction } from '@/utils/docker'
+import { useAction } from '@/utils/hooks'
 import LoaderBlock from '../LoaderBlock.vue'
 import ErrorMessage from '../ErrorMessage.vue'
 import ProjectRow from './ProjectRow.vue'
@@ -25,7 +25,10 @@ async function onAction(action: DockerContainerAction, ids: string[]) {
 </script>
 
 <template>
-  <ErrorMessage :error="error ?? dockerStore.error" @dismiss="error = dockerStore.error = undefined" />
+  <ErrorMessage
+    :error="error ?? dockerStore.error"
+    @dismiss="error = dockerStore.error = undefined"
+  />
   <table v-if="dockerStore.containers" class="data-table">
     <thead>
       <tr>

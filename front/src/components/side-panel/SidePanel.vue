@@ -4,14 +4,15 @@ import { useRoute } from 'vue-router'
 const route = useRoute()
 
 const items = [
-  { name: 'Home', path: '/' },
+  { name: 'Processes', path: '/processes' },
   { name: 'Network', path: '/network' },
+  { name: 'Cron', path: '/cron' },
   { name: 'Docker', path: '/docker' },
   { name: 'Settings', path: '/settings' },
 ]
 
 function isActive(path: string) {
-  return path === '/' ? route.path === '/' : route.path.startsWith(path)
+  return route.path.startsWith(path)
 }
 </script>
 

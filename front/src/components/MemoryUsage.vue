@@ -49,11 +49,6 @@ const swapUsedPercent = computed(() => {
 </template>
 
 <style scoped>
-.loader-block,
-.memory-usage-wrapper {
-  max-height: 48px;
-}
-
 .memory-usage-wrapper {
   width: 100%;
   height: 100%;

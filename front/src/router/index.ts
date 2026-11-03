@@ -1,3 +1,4 @@
+import CronView from '@/views/CronView.vue'
 import DockerView from '@/views/DockerView.vue'
 import ContainersView from '@/views/docker/ContainersView.vue'
 import ContainerDetailsView from '@/views/docker/ContainerDetailsView.vue'
@@ -7,9 +8,9 @@ import VolumesView from '@/views/docker/VolumesView.vue'
 import VolumeDetailsView from '@/views/docker/VolumeDetailsView.vue'
 import NetworksView from '@/views/docker/NetworksView.vue'
 import NetworkDetailsView from '@/views/docker/NetworkDetailsView.vue'
-import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
 import NetworkView from '@/views/NetworkView.vue'
+import ProcessesView from '@/views/ProcessesView.vue'
 import SettingsView from '@/views/SettingsView.vue'
 import { createRouter, createWebHistory } from 'vue-router'
 
@@ -20,9 +21,12 @@ export enum Layout {
 
 const routes = [
   { path: '/login', meta: { layout: Layout.Blank }, component: LoginView },
-  { path: '/', component: HomeView },
+  // There is no home page, the processes page includes the system overview
+  { path: '/', redirect: '/processes' },
   { path: '/settings', component: SettingsView },
   { path: '/network', component: NetworkView },
+  { path: '/processes', component: ProcessesView },
+  { path: '/cron', component: CronView },
   {
     path: '/docker',
     component: DockerView,
