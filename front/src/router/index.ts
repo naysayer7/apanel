@@ -8,6 +8,7 @@ import VolumesView from '@/views/docker/VolumesView.vue'
 import VolumeDetailsView from '@/views/docker/VolumeDetailsView.vue'
 import NetworksView from '@/views/docker/NetworksView.vue'
 import NetworkDetailsView from '@/views/docker/NetworkDetailsView.vue'
+import FilesView from '@/views/FilesView.vue'
 import LoginView from '@/views/LoginView.vue'
 import NetworkView from '@/views/NetworkView.vue'
 import ProcessesView from '@/views/ProcessesView.vue'
@@ -29,6 +30,7 @@ const routes = [
   { path: '/sensors', component: SensorsView },
   { path: '/processes', component: ProcessesView },
   { path: '/cron', component: CronView },
+  { path: '/files', component: FilesView },
   {
     path: '/docker',
     component: DockerView,

@@ -8,6 +8,7 @@ import (
 	"apanel/internal/collectors/sensors"
 	"apanel/internal/collectors/sockets"
 	"apanel/internal/config"
+	"apanel/internal/files"
 	"apanel/internal/handlers/docker"
 	"apanel/internal/helpers"
 	"apanel/internal/middleware"
@@ -43,6 +44,10 @@ func RegisterApiHandlers(server *http.ServeMux, publicDir string) {
 	server.HandleFunc("GET /api/processes", apiMiddleware(processesHandler, limiter, false))
 	server.HandleFunc("POST /api/processes/signal", apiMiddleware(processSignalHandler, limiter, false))
 	server.HandleFunc("GET /api/cron", apiMiddleware(cronHandler, limiter, false))
+	server.HandleFunc("GET /api/files", apiMiddleware(filesListHandler, limiter, false))
+	// Transfers skip the gzip and JSON middlewares: they stream files, which may also be large
+	server.HandleFunc("GET /api/files/download", transferMiddleware(filesDownloadHandler, limiter))
+	server.HandleFunc("POST /api/files/upload", transferMiddleware(filesUploadHandler, limiter))
 	server.HandleFunc("GET /api/update", apiMiddleware(updateStatusHandler, limiter, false))
 	server.HandleFunc("POST /api/update/apply", apiMiddleware(updateApplyHandler(publicDir), limiter, false))
 	server.HandleFunc("POST /api/update/auto", apiMiddleware(updateAutoHandler, limiter, false))
@@ -223,6 +228,38 @@ func apiMiddleware(next middleware.RequestHandler, limiter *middleware.Limiter, 
 	)
 }
 
+// transferMiddleware is apiMiddleware for file transfers: authentication and rate limiting only.
+func transferMiddleware(next middleware.RequestHandler, limiter *middleware.Limiter) middleware.RequestHandler {
+	return limiter.Middleware(middleware.AuthMiddleware(next))
+}
+
+func filesListHandler(w http.ResponseWriter, r *http.Request) {
+	listing, err := files.List(r.URL.Query().Get("path"))
+	if err != nil {
+		helpers.WriteErrorResponse(w, files.HTTPStatus(err), "Failed to list the directory", err.Error())
+		return
+	}
+	json.NewEncoder(w).Encode(listing)
+}
+
+func filesDownloadHandler(w http.ResponseWriter, r *http.Request) {
+	if err := files.Download(w, r, r.URL.Query().Get("path")); err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		helpers.WriteErrorResponse(w, files.HTTPStatus(err), "Failed to download", err.Error())
+	}
+}
+
+func filesUploadHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	query := r.URL.Query()
+	saved, err := files.Upload(r, query.Get("path"), query.Get("overwrite") == "1")
+	if err != nil {
+		helpers.WriteErrorResponse(w, files.HTTPStatus(err), "Upload failed", err.Error())
+		return
+	}
+	json.NewEncoder(w).Encode(map[string][]string{"saved": saved})
+}
+
 // tokenAuthHandler logs in with the one-time token of session mode and opens the panel.
 func tokenAuthHandler(w http.ResponseWriter, r *http.Request) {
 	sessionId := auth.AuthenticateToken(r.URL.Query().Get("token"))
@@ -235,6 +272,9 @@ func tokenAuthHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func setSessionCookie(w http.ResponseWriter, sessionId string) {
+	// Older versions set the cookie without a path, so browsers stored it for /api.
+	// It would be sent along with the new one, so it's deleted.
+	http.SetCookie(w, &http.Cookie{Name: "sessionId", Path: "/api", MaxAge: -1})
 	http.SetCookie(w, &http.Cookie{
 		Name:  "sessionId",
 		Value: sessionId,
@@ -242,5 +282,8 @@ func setSessionCookie(w http.ResponseWriter, sessionId string) {
 		Path:     "/",
 		MaxAge:   3600 * 24 * 30,
 		HttpOnly: true,
+		// Not sent with requests from other sites: a page elsewhere can't use the session to post
+		// forms to the panel (uploads, killing processes...)
+		SameSite: http.SameSiteStrictMode,
 	})
 }

@@ -27,6 +27,38 @@ export async function post(url: string, body: unknown) {
   })
 }
 
+/**
+ * Posts a form with upload progress, which fetch can't report. Errors and expired sessions
+ * are handled like the other requests. `onProgress` gets the sent fraction, 0 to 1.
+ */
+export function postWithProgress(
+  url: string,
+  body: FormData,
+  onProgress: (fraction: number) => void,
+  signal?: AbortSignal,
+) {
+  return new Promise<Response>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', API_BASE_URL + url)
+    xhr.upload.addEventListener('progress', (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total)
+    })
+    xhr.addEventListener('load', () =>
+      resolve(new Response(xhr.responseText, { status: xhr.status, statusText: xhr.statusText })),
+    )
+    xhr.addEventListener('error', () => {
+      const error: ApiErrorResponse = { status: 0, message: 'Server is unreachable' }
+      reject(error)
+    })
+    xhr.addEventListener('abort', () => {
+      const error: ApiErrorResponse = { status: 0, message: 'Upload cancelled' }
+      reject(error)
+    })
+    signal?.addEventListener('abort', () => xhr.abort())
+    xhr.send(body)
+  }).then((response) => handleResponse(url, response))
+}
+
 async function request(url: string, init: RequestInit) {
   let response: Response
   try {
