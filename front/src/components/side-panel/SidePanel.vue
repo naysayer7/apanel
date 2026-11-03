@@ -1,9 +1,17 @@
 <script lang="ts" setup>
+import { useRoute } from 'vue-router'
+
+const route = useRoute()
+
 const items = [
   { name: 'Home', path: '/' },
   { name: 'Docker', path: '/docker' },
   { name: 'Settings', path: '/settings' },
 ]
+
+function isActive(path: string) {
+  return path === '/' ? route.path === '/' : route.path.startsWith(path)
+}
 </script>
 
 <template>
@@ -14,7 +22,7 @@ const items = [
         v-for="item in items"
         :key="item.path"
         :to="item.path"
-        :class="['item', { active: $route.path === item.path }]"
+        :class="['item', { active: isActive(item.path) }]"
       >
         {{ item.name }}
       </RouterLink>

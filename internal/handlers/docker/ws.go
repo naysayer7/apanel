@@ -10,7 +10,8 @@ import (
 )
 
 type DockerWebSocketServer struct {
-	DockerEvents <-chan events.Message
+	// Subscribe returns a channel of Docker events and a function that cancels the subscription
+	Subscribe func() (<-chan events.Message, func())
 }
 
 func (s *DockerWebSocketServer) EventsHandler(w http.ResponseWriter, r *http.Request) {
@@ -24,12 +25,14 @@ func (s *DockerWebSocketServer) EventsHandler(w http.ResponseWriter, r *http.Req
 	}
 	defer c.CloseNow()
 	ctx := c.CloseRead(r.Context())
+	dockerEvents, unsubscribe := s.Subscribe()
+	defer unsubscribe()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case event := <-s.DockerEvents:
+		case event := <-dockerEvents:
 			log.Printf("Sending Docker event to WebSocket: %s %s", event.Type, event.Action)
 			json, err := json.Marshal(event)
 			if err != nil {

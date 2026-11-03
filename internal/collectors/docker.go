@@ -3,6 +3,7 @@ package collectors
 import (
 	"context"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,13 +17,12 @@ import (
 
 var dockerMutex = &sync.Mutex{}
 var dockerRefreshMutex = &sync.Mutex{}
-var dockerContainers map[string]docker.ContainerSummary
-var dockerEvents chan events.Message
+var dockerContainers = make(map[string]docker.ContainerSummary)
+var dockerEvents = events.NewBroadcaster()
 
 // StartDockerCollector starts a goroutine that lists Docker containers every 2 seconds and stores them in the dockerContainers variable.
 func StartDockerCollector() {
-	dockerContainers = make(map[string]docker.ContainerSummary)
-	apiClient, err := docker.NewClient()
+	apiClient, err := docker.GetClient()
 	if err != nil {
 		log.Printf("Error creating Docker client: %v", err)
 		return
@@ -36,34 +36,36 @@ func StartDockerCollector() {
 	}()
 	log.Println("Started Docker collector")
 
-	// Events
-	go func() {
-		dockerEvents = make(chan events.Message)
+	go watchDockerEvents(apiClient)
+}
+
+func watchDockerEvents(apiClient *client.Client) {
+	for {
+		eventsChannel, errs := apiClient.Events(context.Background(), huevents.ListOptions{})
+	receive:
 		for {
-			eventsChannel, errs := apiClient.Events(context.Background(), huevents.ListOptions{})
-			for {
-				select {
-				case event := <-eventsChannel:
-					if event.Type == huevents.ContainerEventType && event.Action == huevents.ActionCreate {
-						refreshDockerContainers(apiClient)
-					}
-					dockerEvents <- events.Message{
-						Type:     event.Type,
-						Action:   event.Action,
-						Actor:    events.Actor{ID: event.Actor.ID, Attributes: event.Actor.Attributes},
-						Scope:    event.Scope,
-						Time:     event.Time,
-						TimeNano: event.TimeNano,
-					}
-				case err := <-errs:
-					if err != nil {
-						log.Printf("Error receiving Docker events: %v", err)
-						time.Sleep(1 * time.Second) // Wait before retrying
-					}
+			select {
+			case event := <-eventsChannel:
+				// Exec events are fired by healthchecks and don't change the container list
+				if event.Type == huevents.ContainerEventType && !strings.HasPrefix(string(event.Action), "exec_") {
+					refreshDockerContainers(apiClient)
 				}
+				dockerEvents.Publish(events.Message{
+					Type:     event.Type,
+					Action:   event.Action,
+					Actor:    events.Actor{ID: event.Actor.ID, Attributes: event.Actor.Attributes},
+					Scope:    event.Scope,
+					Time:     event.Time,
+					TimeNano: event.TimeNano,
+				})
+			case err := <-errs:
+				// The stream is closed after an error, so it has to be reopened
+				log.Printf("Error receiving Docker events: %v", err)
+				break receive
 			}
 		}
-	}()
+		time.Sleep(1 * time.Second) // Wait before retrying
+	}
 }
 
 func refreshDockerContainers(apiClient *client.Client) {
@@ -96,6 +98,7 @@ func GetDockerData() map[string]docker.ContainerSummary {
 	return dockerContainers
 }
 
-func GetDockerEventsChannel() <-chan events.Message {
-	return dockerEvents
+// SubscribeDockerEvents returns a channel of Docker events and a function that cancels the subscription.
+func SubscribeDockerEvents() (<-chan events.Message, func()) {
+	return dockerEvents.Subscribe()
 }

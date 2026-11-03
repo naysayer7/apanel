@@ -1,4 +1,12 @@
 import DockerView from '@/views/DockerView.vue'
+import ContainersView from '@/views/docker/ContainersView.vue'
+import ContainerDetailsView from '@/views/docker/ContainerDetailsView.vue'
+import ImagesView from '@/views/docker/ImagesView.vue'
+import ImageDetailsView from '@/views/docker/ImageDetailsView.vue'
+import VolumesView from '@/views/docker/VolumesView.vue'
+import VolumeDetailsView from '@/views/docker/VolumeDetailsView.vue'
+import NetworksView from '@/views/docker/NetworksView.vue'
+import NetworkDetailsView from '@/views/docker/NetworkDetailsView.vue'
 import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
 import SettingsView from '@/views/SettingsView.vue'
@@ -13,7 +21,21 @@ const routes = [
   { path: '/login', meta: { layout: Layout.Blank }, component: LoginView },
   { path: '/', component: HomeView },
   { path: '/settings', component: SettingsView },
-  { path: '/docker', component: DockerView },
+  {
+    path: '/docker',
+    component: DockerView,
+    children: [
+      { path: '', redirect: '/docker/containers' },
+      { path: 'containers', component: ContainersView },
+      { path: 'containers/:id', component: ContainerDetailsView },
+      { path: 'images', component: ImagesView },
+      { path: 'images/:id', component: ImageDetailsView },
+      { path: 'volumes', component: VolumesView },
+      { path: 'volumes/:name', component: VolumeDetailsView },
+      { path: 'networks', component: NetworksView },
+      { path: 'networks/:id', component: NetworkDetailsView },
+    ],
+  },
 ]
 
 const router = createRouter({

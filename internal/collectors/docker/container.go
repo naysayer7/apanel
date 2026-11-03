@@ -2,6 +2,7 @@ package docker
 
 import (
 	"apanel/internal/collectors/docker/mount"
+	"slices"
 
 	"github.com/docker/docker/api/types/container"
 )
@@ -20,8 +21,9 @@ type ContainerSummary struct {
 	State      ContainerState    `json:"state"`
 	Status     string            `json:"status"`
 	HostConfig HostConfig        `json:"hostConfig"`
-	// NetworkSettings *NetworkSettingsSummary `json:"networkSettings,omitempty"`
-	Mounts []MountPoint `json:"mounts"`
+	// Names of the networks the container is attached to
+	Networks []string     `json:"networks"`
+	Mounts   []MountPoint `json:"mounts"`
 }
 
 type HostConfig struct {
@@ -85,6 +87,14 @@ func FromSummary(c container.Summary) ContainerSummary {
 		})
 	}
 
+	networks := []string{}
+	if c.NetworkSettings != nil {
+		for name := range c.NetworkSettings.Networks {
+			networks = append(networks, name)
+		}
+		slices.Sort(networks)
+	}
+
 	return ContainerSummary{
 		ID:         c.ID,
 		Names:      c.Names,
@@ -102,6 +112,7 @@ func FromSummary(c container.Summary) ContainerSummary {
 			NetworkMode: c.HostConfig.NetworkMode,
 			Annotations: c.HostConfig.Annotations,
 		},
-		Mounts: mounts,
+		Networks: networks,
+		Mounts:   mounts,
 	}
 }

@@ -23,7 +23,7 @@ type SystemStatsResponse struct {
 
 func RegisterApiHandlers(server *http.ServeMux) {
 	dockerWsServer := &docker.DockerWebSocketServer{
-		DockerEvents: collectors.GetDockerEventsChannel(),
+		Subscribe: collectors.SubscribeDockerEvents,
 	}
 	limiter := middleware.MakeLimiter(10, 1*time.Second)
 
@@ -32,9 +32,20 @@ func RegisterApiHandlers(server *http.ServeMux) {
 	server.HandleFunc("GET /api/system-stats", apiMiddleware(cpuInfoHandler, limiter, false))
 	server.HandleFunc("GET /api/sensors", apiMiddleware(sensorsHandler, limiter, false))
 	server.HandleFunc("GET /api/io-counters", apiMiddleware(ioCountersHandler, limiter, false))
+	server.HandleFunc("GET /api/docker/info", apiMiddleware(docker.ApiDockerInfoHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/containers", apiMiddleware(docker.ApiDockerContainersSummaryHandler, limiter, false))
-	server.HandleFunc("POST /api/docker/containers/start", apiMiddleware(docker.ApiDockerContainersStartHandler, limiter, false))
-	server.HandleFunc("POST /api/docker/containers/stop", apiMiddleware(docker.ApiDockerContainersStopHandler, limiter, false))
+	server.HandleFunc("GET /api/docker/containers/{id}", apiMiddleware(docker.ApiDockerContainerInspectHandler, limiter, false))
+	server.HandleFunc("POST /api/docker/containers/{action}", apiMiddleware(docker.ApiDockerContainersActionHandler, limiter, false))
+	server.HandleFunc("GET /api/docker/images", apiMiddleware(docker.ApiDockerImagesHandler, limiter, false))
+	server.HandleFunc("GET /api/docker/images/{id}", apiMiddleware(docker.ApiDockerImageInspectHandler, limiter, false))
+	server.HandleFunc("POST /api/docker/images/remove", apiMiddleware(docker.ApiDockerImagesRemoveHandler, limiter, false))
+	server.HandleFunc("POST /api/docker/images/prune", apiMiddleware(docker.ApiDockerImagesPruneHandler, limiter, false))
+	server.HandleFunc("GET /api/docker/volumes", apiMiddleware(docker.ApiDockerVolumesHandler, limiter, false))
+	server.HandleFunc("GET /api/docker/volumes/{name}", apiMiddleware(docker.ApiDockerVolumeInspectHandler, limiter, false))
+	server.HandleFunc("POST /api/docker/volumes/remove", apiMiddleware(docker.ApiDockerVolumesRemoveHandler, limiter, false))
+	server.HandleFunc("POST /api/docker/volumes/prune", apiMiddleware(docker.ApiDockerVolumesPruneHandler, limiter, false))
+	server.HandleFunc("GET /api/docker/networks", apiMiddleware(docker.ApiDockerNetworksHandler, limiter, false))
+	server.HandleFunc("GET /api/docker/networks/{id}", apiMiddleware(docker.ApiDockerNetworkInspectHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/events", middleware.AuthMiddleware(dockerWsServer.EventsHandler))
 }
 

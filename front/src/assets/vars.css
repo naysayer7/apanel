@@ -2,6 +2,7 @@
   --bg-color: #1e1e1e;
   --lighter-bg-color: #2e2e2e;
   --text-color: #ffffff;
+  --secondary-text-color: #a0a0a0;
   --primary-color: #1c74d2;
   --primary-color-hover: #0056b3;
   --secondary-color: #6c757d;
@@ -19,6 +20,8 @@
   --panel-width: 350px;
 
   --transition-duration: 0.2s;
+
+  --monospace-font: "JetBrains Mono", "Fira Code", "Consolas", monospace;
 }
 
 body {
@@ -57,6 +60,65 @@ button {
   transition: background-color calc(var(--transition-duration) / 2) ease;
 }
 
-button:hover {
+button:hover:not(:disabled) {
   background-color: var(--primary-color-hover);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button.secondary {
+  background-color: var(--lighter-bg-color);
+  border: var(--border);
+}
+
+button.secondary:hover:not(:disabled) {
+  background-color: var(--border-color);
+}
+
+button.danger {
+  background-color: var(--danger-color);
+}
+
+button.danger:hover:not(:disabled) {
+  background-color: #b02a37;
+}
+
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table th,
+.data-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: var(--border);
+  vertical-align: middle;
+}
+
+.data-table th {
+  color: var(--secondary-text-color);
+  font-weight: normal;
+  white-space: nowrap;
+}
+
+.data-table tbody tr:hover {
+  background-color: var(--lighter-bg-color);
+}
+
+.data-table .actions {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.data-table .mono {
+  font-family: var(--monospace-font);
+}
+
+.data-table .muted {
+  color: var(--secondary-text-color);
 }

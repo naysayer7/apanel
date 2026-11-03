@@ -73,3 +73,63 @@ export type Action =
   | 'health_status: running'
   | 'health_status: healthy'
   | 'health_status: unhealthy'
+
+export type Listener = (message: Message) => void
+
+const RECONNECT_DELAY = 2000
+
+const listeners = new Set<Listener>()
+let webSocket: WebSocket | null = null
+let reconnectTimeout: number | undefined
+
+/**
+ * Listens to Docker events. All listeners share one WebSocket, which stays open while there is at least one.
+ * Returns a function that removes the listener.
+ */
+export function subscribeDockerEvents(listener: Listener): () => void {
+  listeners.add(listener)
+  connect()
+  return () => {
+    listeners.delete(listener)
+    if (listeners.size === 0) disconnect()
+  }
+}
+
+function connect() {
+  if (webSocket) return
+
+  const ws = new WebSocket('/api/docker/events')
+  webSocket = ws
+
+  ws.addEventListener('error', (error) => {
+    console.error('Docker events WebSocket error:', error)
+  })
+
+  ws.addEventListener('close', () => {
+    if (webSocket !== ws) return
+    webSocket = null
+    // Events may have been missed while disconnected, so listeners get a synthetic event to resync
+    reconnectTimeout = window.setTimeout(() => {
+      reconnectTimeout = undefined
+      if (listeners.size === 0) return
+      connect()
+      notify({ type: 'daemon', action: 'reconnect', actor: { id: '', attributes: {} } })
+    }, RECONNECT_DELAY)
+  })
+
+  ws.addEventListener('message', (event) => {
+    notify(JSON.parse(event.data))
+  })
+}
+
+function disconnect() {
+  clearTimeout(reconnectTimeout)
+  reconnectTimeout = undefined
+  const ws = webSocket
+  webSocket = null
+  ws?.close()
+}
+
+function notify(message: Message) {
+  for (const listener of listeners) listener(message)
+}

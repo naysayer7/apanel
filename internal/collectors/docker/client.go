@@ -1,12 +1,18 @@
 package docker
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 
 	"github.com/docker/docker/client"
 )
+
+// GetClient returns a shared Docker API client, created on first use.
+var GetClient = sync.OnceValues(NewClient)
 
 // NewClient creates a Docker API client. It respects DOCKER_HOST if set,
 // otherwise it looks for a Docker or Podman (Docker-compatible) socket.
@@ -36,4 +42,35 @@ func detectHost() string {
 		}
 	}
 	return ""
+}
+
+type EngineName = string
+
+const (
+	EngineDocker EngineName = "docker"
+	EnginePodman EngineName = "podman"
+)
+
+type Engine struct {
+	Name       EngineName `json:"name"`
+	Version    string     `json:"version"`
+	APIVersion string     `json:"apiVersion"`
+	Host       string     `json:"host"`
+}
+
+// GetEngine asks the daemon which engine it is. Podman serves the same API,
+// but differs in a few details (e.g. volume prune filters).
+func GetEngine(ctx context.Context, cli *client.Client) (Engine, error) {
+	v, err := cli.ServerVersion(ctx)
+	if err != nil {
+		return Engine{}, err
+	}
+	engine := Engine{Name: EngineDocker, Version: v.Version, APIVersion: v.APIVersion, Host: cli.DaemonHost()}
+	for _, c := range v.Components {
+		if strings.HasPrefix(c.Name, "Podman") {
+			engine.Name = EnginePodman
+			break
+		}
+	}
+	return engine, nil
 }
