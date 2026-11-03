@@ -1,0 +1,62 @@
+# Publishes a release when a version tag is pushed:
+#
+#   git tag v0.2.0 && git push origin v0.2.0
+#
+# Installed panels find it through the GitHub API and update themselves (see internal/updater).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build frontend
+        working-directory: front
+        run: |
+          npm ci
+          npm run build
+
+      # Same layout as build.sh: apanel/apanel and apanel/public/. Static binaries (no cgo) run on any distro.
+      - name: Build archives
+        run: |
+          for arch in amd64 arm64; do
+            dir="out/$arch/apanel"
+            mkdir -p "$dir"
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
+              -ldflags "-s -w -X apanel/internal/version.Version=$GITHUB_REF_NAME" -o "$dir/apanel" .
+            cp -r front/dist "$dir/public"
+            tar -C "out/$arch" -czf "apanel_linux_$arch.tar.gz" apanel
+          done
+          sha256sum apanel_linux_*.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+
+      # Tags like v1.0.0-rc1 are pre-releases, which panels don't install
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" apanel_linux_*.tar.gz SHA256SUMS \
+            --verify-tag --generate-notes "${flags[@]}"

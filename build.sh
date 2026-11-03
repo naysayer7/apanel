@@ -7,7 +7,9 @@ public_dir=$build_dir/public
 rm -r $build_dir
 mkdir -p $public_dir
 go mod download
-go build -o $build_dir
+# Builds from a tag report it as their version, others are development builds that can't update themselves
+version=$(git describe --tags --exact-match 2>/dev/null || echo dev)
+go build -ldflags "-X apanel/internal/version.Version=$version" -o $build_dir
 
 cd front
 npm install

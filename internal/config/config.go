@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"os"
+	"sync"
 )
 
 const (
@@ -14,9 +15,12 @@ const (
 
 type Config struct {
 	Password string `json:"password"`
+	// Install new releases automatically, see the updater package
+	AutoUpdate bool `json:"autoUpdate"`
 }
 
 var Cfg Config
+var mutex sync.Mutex
 
 func Parse() (err error) {
 	bytes, err := os.ReadFile(CONFIG_FILE)
@@ -56,4 +60,36 @@ func createDefaultConfig() error {
 
 	log.Printf("Password: %s", password)
 	return os.WriteFile(CONFIG_FILE, bytes, 0644)
+}
+
+func AutoUpdate() bool {
+	mutex.Lock()
+	defer mutex.Unlock()
+	return Cfg.AutoUpdate
+}
+
+func SetAutoUpdate(enabled bool) error {
+	mutex.Lock()
+	defer mutex.Unlock()
+	updated := Cfg
+	updated.AutoUpdate = enabled
+	if err := save(updated); err != nil {
+		return err
+	}
+	Cfg = updated
+	return nil
+}
+
+// save writes the config, only readable by its owner as it holds the password hash.
+// It writes a temporary file first, so that a failed write doesn't leave a broken config.
+func save(cfg Config) error {
+	bytes, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := CONFIG_FILE + ".tmp"
+	if err := os.WriteFile(tmp, bytes, 0600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, CONFIG_FILE)
 }

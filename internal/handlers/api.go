@@ -6,9 +6,12 @@ import (
 	"apanel/internal/collectors/cron"
 	"apanel/internal/collectors/processes"
 	"apanel/internal/collectors/sockets"
+	"apanel/internal/config"
 	"apanel/internal/handlers/docker"
 	"apanel/internal/helpers"
 	"apanel/internal/middleware"
+	"apanel/internal/updater"
+	"context"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -23,7 +26,7 @@ type SystemStatsResponse struct {
 	CPUUsage    []float64             `json:"cpuUsage"`
 }
 
-func RegisterApiHandlers(server *http.ServeMux) {
+func RegisterApiHandlers(server *http.ServeMux, publicDir string) {
 	dockerWsServer := &docker.DockerWebSocketServer{
 		Subscribe: collectors.SubscribeDockerEvents,
 	}
@@ -38,6 +41,9 @@ func RegisterApiHandlers(server *http.ServeMux) {
 	server.HandleFunc("GET /api/processes", apiMiddleware(processesHandler, limiter, false))
 	server.HandleFunc("POST /api/processes/signal", apiMiddleware(processSignalHandler, limiter, false))
 	server.HandleFunc("GET /api/cron", apiMiddleware(cronHandler, limiter, false))
+	server.HandleFunc("GET /api/update", apiMiddleware(updateStatusHandler, limiter, false))
+	server.HandleFunc("POST /api/update/apply", apiMiddleware(updateApplyHandler(publicDir), limiter, false))
+	server.HandleFunc("POST /api/update/auto", apiMiddleware(updateAutoHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/info", apiMiddleware(docker.ApiDockerInfoHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/containers", apiMiddleware(docker.ApiDockerContainersSummaryHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/containers/{id}", apiMiddleware(docker.ApiDockerContainerInspectHandler, limiter, false))
@@ -128,6 +134,50 @@ func processSignalHandler(w http.ResponseWriter, r *http.Request) {
 
 func cronHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(cron.List())
+}
+
+type UpdateStatusResponse struct {
+	updater.Status
+	AutoUpdate bool `json:"autoUpdate"`
+}
+
+// updateStatusHandler returns the update status, "?check" checks GitHub instead of using the last result.
+func updateStatusHandler(w http.ResponseWriter, r *http.Request) {
+	status := updater.GetStatus(r.Context(), r.URL.Query().Has("check"))
+	json.NewEncoder(w).Encode(UpdateStatusResponse{Status: status, AutoUpdate: config.AutoUpdate()})
+}
+
+func updateApplyHandler(publicDir string) middleware.RequestHandler {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Not the request context: leaving the page mustn't abort the update halfway
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		if err := updater.Apply(ctx, publicDir); err != nil {
+			helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Update failed", err.Error())
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]string{"message": "Updated, restarting"})
+		// Let the response reach the client before the process is replaced
+		go func() {
+			time.Sleep(500 * time.Millisecond)
+			updater.Restart()
+		}()
+	}
+}
+
+func updateAutoHandler(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		helpers.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request body", err.Error())
+		return
+	}
+	if err := config.SetAutoUpdate(req.Enabled); err != nil {
+		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to save the config", err.Error())
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]bool{"autoUpdate": req.Enabled})
 }
 
 func authHandler(w http.ResponseWriter, r *http.Request) {
