@@ -13,7 +13,7 @@ import (
 	"syscall"
 )
 
-// Session mode runs the panel for the length of an SSH session (see scripts/apanel-ssh):
+// Session mode runs the panel for the length of an SSH session (see "apanel connect"):
 // it logs in with a one-time token instead of a password and doesn't touch config.json.
 
 const minTokenLength = 32

@@ -38,7 +38,7 @@ jobs:
           npm run build
 
       # Same layout as build.sh: apanel/apanel and apanel/public/. Static binaries (no cgo) run on any distro.
-      # The frontend is also embedded, so that the binary runs on its own (e.g. over SSH, see scripts/apanel-ssh)
+      # The frontend is also embedded, so that the binary runs on its own (e.g. over SSH, see "apanel connect")
       - name: Build archives
         run: |
           cp -r front/dist/. internal/webui/dist/

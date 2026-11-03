@@ -4,6 +4,7 @@ import (
 	"apanel/internal/auth"
 	"apanel/internal/collectors"
 	"apanel/internal/config"
+	"apanel/internal/connect"
 	"apanel/internal/handlers"
 	"apanel/internal/updater"
 	"apanel/internal/version"
@@ -13,6 +14,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
 )
 
 const (
@@ -23,13 +25,21 @@ const (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "connect" {
+		os.Exit(connect.Main(os.Args[2:]))
+	}
+
 	address := flag.String("addr", DEFAULT_LISTEN_ADDR, "Address to listen on")
 	socket := flag.String("socket", "", "Listen on this Unix socket instead of -addr")
 	printVersion := flag.Bool("version", false, "Print the version and exit")
 	session := flag.Bool("session", false, "Session mode: log in with the token of -token-file instead of a password, "+
-		"don't use config.json nor update automatically (see scripts/apanel-ssh)")
+		"don't use config.json nor update automatically (used by \"apanel connect\")")
 	tokenFile := flag.String("token-file", "", "With -session: file holding the one-time login token, deleted once read")
 	removeExe := flag.Bool("remove-executable", false, "With -session: delete the executable once started")
+	flag.Usage = func() {
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage: apanel [options]\n       apanel connect [options] [user@]host   run the panel on a server over SSH, see apanel connect -h\n\nOptions:\n")
+		flag.PrintDefaults()
+	}
 	flag.Parse()
 	if *printVersion {
 		fmt.Println(version.Version)
