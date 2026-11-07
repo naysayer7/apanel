@@ -51,6 +51,8 @@ func RegisterApiHandlers(server *http.ServeMux, publicDir string) {
 	server.HandleFunc("POST /api/files/delete", apiMiddleware(filesDeleteHandler, limiter, false))
 	// Without the slow request warning: measuring a large tree takes long by nature
 	server.HandleFunc("GET /api/files/usage", transferMiddleware(filesUsageHandler, limiter))
+	// Not rate limited: a folder of images loads one thumbnail per file at once
+	server.HandleFunc("GET /api/files/preview", middleware.AuthMiddleware(filesPreviewHandler))
 	server.HandleFunc("GET /api/update", apiMiddleware(updateStatusHandler, limiter, false))
 	server.HandleFunc("POST /api/update/apply", apiMiddleware(updateApplyHandler(publicDir), limiter, false))
 	server.HandleFunc("POST /api/update/auto", apiMiddleware(updateAutoHandler, limiter, false))
@@ -261,6 +263,14 @@ func filesUploadHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	json.NewEncoder(w).Encode(map[string][]string{"saved": saved})
+}
+
+// filesPreviewHandler sends an image to be shown in the page, see files.Preview.
+func filesPreviewHandler(w http.ResponseWriter, r *http.Request) {
+	if err := files.Preview(w, r, r.URL.Query().Get("path")); err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		helpers.WriteErrorResponse(w, files.HTTPStatus(err), "Failed to preview", err.Error())
+	}
 }
 
 // filesUsageHandler measures the disk usage of a directory and of each subdirectory, like du -x -d 1.

@@ -95,3 +95,16 @@ export interface UsageReport extends Usage {
 export async function getDiskUsage(path: string, signal?: AbortSignal): Promise<UsageReport> {
   return (await get(`/files/usage?path=${encodeURIComponent(path)}`, signal)) as UsageReport
 }
+
+/** Extensions the server previews, see internal/files/preview.go */
+const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'ico', 'svg']
+
+export function isImageName(name: string): boolean {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 && IMAGE_EXTENSIONS.includes(name.slice(dot + 1).toLowerCase())
+}
+
+/** Link showing an image in the page, unlike downloadUrl */
+export function previewUrl(path: string): string {
+  return `/api/files/preview?path=${encodeURIComponent(path)}`
+}

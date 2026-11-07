@@ -5,8 +5,10 @@ import {
   deleteFiles,
   downloadUrl,
   getDiskUsage,
+  isImageName,
   joinPath,
   listFiles,
+  previewUrl,
   uploadFiles,
   type FileEntry,
   type Listing,
@@ -17,6 +19,7 @@ import { formatBytes } from '@/utils/string'
 import { formatDate, formatRelativeTime } from '@/utils/time'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoaderBlock from '@/components/LoaderBlock.vue'
+import ImageViewer, { type ViewerImage } from '@/components/files/ImageViewer.vue'
 
 type SortKey = 'name' | 'size' | 'modified'
 
@@ -38,6 +41,10 @@ const fileInput = ref<HTMLInputElement>()
 /** Names of the selected entries of the current directory */
 const selected = ref(new Set<string>())
 const deleting = ref(false)
+/** Thumbnails download the full images, so they are off unless asked for */
+const showThumbnails = ref(false)
+/** Index in `images` of the image open in the viewer */
+const viewerIndex = ref<number>()
 /** Measured disk usage of the subdirectories of the current directory, by name */
 const usages = ref(new Map<string, Usage>())
 /** Disk usage of the current directory itself */
@@ -71,6 +78,7 @@ watch(
   currentPath,
   () => {
     selected.value = new Set()
+    viewerIndex.value = undefined
     load()
   },
   { immediate: true },
@@ -154,6 +162,30 @@ function sizeOf(e: FileEntry): number {
 
 function isDir(e: FileEntry): boolean {
   return e.type === 'dir' || (e.type === 'symlink' && e.targetType === 'dir')
+}
+
+function isImage(e: FileEntry): boolean {
+  const type = e.type === 'symlink' ? e.targetType : e.type
+  return type === 'file' && isImageName(e.name)
+}
+
+/** Images of the directory as shown, the viewer steps through them in this order */
+const images = computed<ViewerImage[]>(() => {
+  const dir = listing.value?.path ?? ''
+  return entries.value.filter(isImage).map((e) => ({
+    name: e.name,
+    size: e.size,
+    previewUrl: previewUrl(joinPath(dir, e.name)),
+    downloadUrl: downloadUrl(joinPath(dir, e.name)),
+  }))
+})
+
+function openImage(e: FileEntry) {
+  viewerIndex.value = images.value.findIndex((image) => image.name === e.name)
+}
+
+function hideBroken(event: Event) {
+  ;(event.target as HTMLImageElement).style.visibility = 'hidden'
 }
 
 function canDownload(e: FileEntry): boolean {
@@ -344,7 +376,11 @@ const permissionsHint =
         · Calculating sizes...
         <a href="#" @click.prevent="measuring.get('')?.abort()">Cancel</a>
       </span>
-      <label class="hidden-toggle">
+      <label class="hidden-toggle" title="Small previews of images. They download the full images">
+        <input v-model="showThumbnails" type="checkbox" />
+        Thumbnails
+      </label>
+      <label>
         <input v-model="showHidden" type="checkbox" />
         Show hidden
         <span v-if="hiddenCount && !showHidden" class="muted">({{ hiddenCount }})</span>
@@ -413,6 +449,16 @@ const permissionsHint =
                 @click.prevent="open(joinPath(listing.path, e.name))"
                 >{{ e.name }}/</a
               >
+              <a v-else-if="isImage(e)" href="#" class="image" @click.prevent="openImage(e)">
+                <img
+                  v-if="showThumbnails"
+                  class="thumb"
+                  loading="lazy"
+                  alt=""
+                  :src="previewUrl(joinPath(listing.path, e.name))"
+                  @error="hideBroken"
+                />{{ e.name }}</a
+              >
               <span v-else :class="{ muted: e.type === 'other' }">{{ e.name }}</span>
               <span v-if="e.type === 'symlink'" class="muted">
                 → {{ e.target }}
@@ -469,6 +515,13 @@ const permissionsHint =
       <div class="drop-hint muted">Drop files here to upload them to {{ listing.path }}</div>
     </div>
     <LoaderBlock v-else-if="loading" />
+
+    <ImageViewer
+      v-if="viewerIndex !== undefined && viewerIndex >= 0"
+      v-model="viewerIndex"
+      :images="images"
+      @close="viewerIndex = undefined"
+    />
   </div>
 </template>
 
@@ -508,6 +561,16 @@ h2 {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+}
+
+.thumb {
+  width: 32px;
+  height: 32px;
+  margin-right: 8px;
+  vertical-align: middle;
+  object-fit: cover;
+  border-radius: var(--border-radius);
+  background-color: var(--lighter-bg-color);
 }
 
 .hidden-toggle {
