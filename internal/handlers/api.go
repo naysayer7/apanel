@@ -44,6 +44,7 @@ func RegisterApiHandlers(server *http.ServeMux, publicDir string) {
 	server.HandleFunc("GET /api/processes", apiMiddleware(processesHandler, limiter, false))
 	server.HandleFunc("POST /api/processes/signal", apiMiddleware(processSignalHandler, limiter, false))
 	server.HandleFunc("GET /api/cron", apiMiddleware(cronHandler, limiter, false))
+	registerSystemdHandlers(server, limiter)
 	server.HandleFunc("GET /api/files", apiMiddleware(filesListHandler, limiter, false))
 	// Transfers skip the gzip and JSON middlewares: they stream files, which may also be large
 	server.HandleFunc("GET /api/files/download", transferMiddleware(filesDownloadHandler, limiter))

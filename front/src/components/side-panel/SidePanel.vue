@@ -8,6 +8,7 @@ const items = [
   { name: 'Files', path: '/files' },
   { name: 'Network', path: '/network' },
   { name: 'Sensors', path: '/sensors' },
+  { name: 'Services', path: '/systemd' },
   { name: 'Cron', path: '/cron' },
   { name: 'Docker', path: '/docker' },
   { name: 'Settings', path: '/settings' },

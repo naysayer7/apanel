@@ -14,6 +14,8 @@ import NetworkView from '@/views/NetworkView.vue'
 import ProcessesView from '@/views/ProcessesView.vue'
 import SensorsView from '@/views/SensorsView.vue'
 import SettingsView from '@/views/SettingsView.vue'
+import SystemdView from '@/views/SystemdView.vue'
+import SystemdServiceView from '@/views/SystemdServiceView.vue'
 import { createRouter, createWebHistory } from 'vue-router'
 
 export enum Layout {
@@ -29,6 +31,8 @@ const routes = [
   { path: '/network', component: NetworkView },
   { path: '/sensors', component: SensorsView },
   { path: '/processes', component: ProcessesView },
+  { path: '/systemd', component: SystemdView },
+  { path: '/systemd/:scope(system|user)/:name', component: SystemdServiceView },
   { path: '/cron', component: CronView },
   { path: '/files', component: FilesView },
   {

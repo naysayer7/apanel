@@ -28,3 +28,23 @@ export function formatDate(date: number | string): string {
   if (!time || time <= 0) return '-'
   return new Date(time).toLocaleString()
 }
+
+/** Formats a duration in seconds as "45.2s", "12m 5s", "3h 20m" or "2d 4h" */
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 2 : 1)}s`
+  const units: [string, number][] = [
+    ['d', 86400],
+    ['h', 3600],
+    ['m', 60],
+    ['s', 1],
+  ]
+  const parts: string[] = []
+  let rest = Math.floor(seconds)
+  for (const [unit, size] of units) {
+    const value = Math.floor(rest / size)
+    rest -= value * size
+    if (value > 0 || parts.length > 0) parts.push(`${value}${unit}`)
+    if (parts.length === 2) break
+  }
+  return parts.join(' ')
+}
