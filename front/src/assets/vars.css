@@ -1,35 +1,59 @@
+/*
+ * Colors are defined once for both themes with light-dark(), which picks the variant by
+ * color-scheme: the browser's preference by default, or the theme chosen in the settings,
+ * which sets data-theme on <html> (see utils/theme.ts).
+ */
 :root {
-  --bg-color: #1e1e1e;
-  --lighter-bg-color: #2e2e2e;
-  --text-color: #ffffff;
-  --secondary-text-color: #a0a0a0;
+  color-scheme: light dark;
+
+  --bg-color: light-dark(#ffffff, #1e1e1e);
+  /* Raised surfaces: side panel, cards, secondary buttons, hovered rows */
+  --lighter-bg-color: light-dark(#f6f8fa, #2e2e2e);
+  /* Hovered items on a raised surface */
+  --hover-bg-color: light-dark(#e9edf1, #3a3a3a);
+  --text-color: light-dark(#1f2328, #ffffff);
+  --secondary-text-color: light-dark(#59636e, #a0a0a0);
+  /* Text on filled accent backgrounds (primary and danger buttons) */
+  --on-accent-color: #ffffff;
   --primary-color: #1c74d2;
+  /* Accent as text (links, active items): readable at 4.5:1 on every surface of its theme */
+  --accent-text-color: light-dark(#0b5cad, #58a6ff);
   --primary-color-hover: #0056b3;
   --secondary-color: #6c757d;
-  --success-color: #28a745;
-  --danger-color: #dc3545;
-  --warning-color: #ffc107;
-  --info-color: #17a2b8;
+  --success-color: light-dark(#1a7f37, #28a745);
+  --danger-color: light-dark(#cf222e, #dc3545);
+  --danger-color-hover: light-dark(#a40e26, #b02a37);
+  /* Also used for text: the bright yellow of the dark theme is unreadable on white */
+  --warning-color: light-dark(#9a6700, #ffc107);
+  --info-color: light-dark(#0e7c8f, #17a2b8);
 
   --border-radius: 4px;
   --border-size: 1px;
-  --border-color: #444444;
+  --border-color: light-dark(#d0d7de, #444444);
 
   --border: var(--border-size) solid var(--border-color);
 
-  --panel-width: 350px;
+  --panel-width: 220px;
 
   --transition-duration: 0.2s;
 
-  /* Chart series, validated for CVD separation and contrast against --bg-color */
-  --series-rx-color: #3987e5;
-  --series-tx-color: #d95926;
+  /* Chart series, validated for CVD separation and contrast against --bg-color of each theme */
+  --series-rx-color: light-dark(#2a78d6, #3987e5);
+  --series-tx-color: light-dark(#eb6834, #d95926);
 
   --monospace-font: "JetBrains Mono", "Fira Code", "Consolas", monospace;
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 body {
-  font-family: "SF Pro", "Segoe UI", "Inter", "Roboto", "Helvetica", "Arial", "sans-serif";
+  font-family: "SF Pro", "Segoe UI", "Inter", "Roboto", "Helvetica", "Arial", sans-serif;
 
   background-color: var(--bg-color);
   color: var(--text-color);
@@ -42,7 +66,7 @@ body {
 }
 
 a {
-  color: var(--primary-color);
+  color: var(--accent-text-color);
 }
 
 a:hover {
@@ -56,7 +80,7 @@ a:hover {
 
 button {
   background-color: var(--primary-color);
-  color: var(--text-color);
+  color: var(--on-accent-color);
   border: none;
   border-radius: var(--border-radius);
   padding: 0.25em .75em;
@@ -75,11 +99,12 @@ button:disabled {
 
 button.secondary {
   background-color: var(--lighter-bg-color);
+  color: var(--text-color);
   border: var(--border);
 }
 
 button.secondary:hover:not(:disabled) {
-  background-color: var(--border-color);
+  background-color: var(--hover-bg-color);
 }
 
 button.danger {
@@ -87,7 +112,7 @@ button.danger {
 }
 
 button.danger:hover:not(:disabled) {
-  background-color: #b02a37;
+  background-color: var(--danger-color-hover);
 }
 
 table.data-table {

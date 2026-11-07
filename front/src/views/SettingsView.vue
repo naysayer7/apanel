@@ -2,11 +2,18 @@
 import { onMounted, ref } from 'vue'
 import { applyUpdate, getUpdateStatus, setAutoUpdate, type UpdateStatus } from '@/api/update'
 import { useAction } from '@/utils/hooks'
+import { setTheme, theme, type Theme } from '@/utils/theme'
 import { formatDate, formatRelativeTime } from '@/utils/time'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoaderBlock from '@/components/LoaderBlock.vue'
 
 const RESTART_POLL_INTERVAL = 1000
+
+const THEMES: { value: Theme; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+]
 
 const status = ref<UpdateStatus>()
 const restarting = ref(false)
@@ -60,6 +67,33 @@ async function toggleAutoUpdate(event: Event) {
 <template>
   <div class="settings">
     <h2>Settings</h2>
+
+    <section>
+      <h3>Appearance</h3>
+      <div class="theme-row">
+        <span id="theme-label">Theme</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="theme-label">
+          <label
+            v-for="option in THEMES"
+            :key="option.value"
+            :class="{ checked: theme === option.value }"
+          >
+            <input
+              type="radio"
+              name="theme"
+              :value="option.value"
+              :checked="theme === option.value"
+              @change="setTheme(option.value)"
+            />
+            {{ option.label }}
+          </label>
+        </div>
+      </div>
+      <div class="muted">
+        System follows the light or dark setting of your browser or desktop. The choice is saved in
+        this browser.
+      </div>
+    </section>
 
     <section>
       <h3>Updates</h3>
@@ -130,6 +164,50 @@ async function toggleAutoUpdate(event: Event) {
 </template>
 
 <style scoped>
+.theme-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.segmented {
+  display: inline-flex;
+  border: var(--border);
+  border-radius: var(--border-radius);
+  overflow: hidden;
+}
+
+.segmented label {
+  padding: 4px 14px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.segmented label + label {
+  border-left: var(--border);
+}
+
+.segmented label:hover {
+  background-color: var(--hover-bg-color);
+}
+
+.segmented label.checked {
+  background-color: var(--primary-color);
+  color: var(--on-accent-color);
+}
+
+/* Hidden but focusable, the label shows the state */
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--accent-text-color);
+  outline-offset: -2px;
+}
+
 .settings {
   display: flex;
   flex-direction: column;

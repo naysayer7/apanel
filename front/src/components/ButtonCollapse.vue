@@ -1,7 +1,7 @@
 <script setup lang="ts">
 defineProps<{
-  collapsed: boolean,
-  disabled?: boolean,
+  collapsed: boolean
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -10,20 +10,31 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <button :disabled="disabled" @click="emit('click', $event)" :class="{
-    collapsed,
-  }">^</button>
+  <button
+    :disabled="disabled"
+    @click="emit('click', $event)"
+    :class="{
+      collapsed,
+    }"
+  >
+    ^
+  </button>
 </template>
 
 <style scoped>
 button {
   background: none;
+  color: inherit;
   border: none;
   cursor: pointer;
   padding: 8px;
 
   will-change: transform;
   transition: transform var(--transition-duration) ease-in-out;
+}
+
+button:hover:not(:disabled) {
+  background-color: var(--hover-bg-color);
 }
 
 button:disabled {

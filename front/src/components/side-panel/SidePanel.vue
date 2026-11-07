@@ -27,6 +27,7 @@ function isActive(path: string) {
         :key="item.path"
         :to="item.path"
         :class="['item', { active: isActive(item.path) }]"
+        :aria-current="isActive(item.path) ? 'page' : undefined"
       >
         {{ item.name }}
       </RouterLink>
@@ -38,6 +39,7 @@ function isActive(path: string) {
 .panel {
   background-color: var(--lighter-bg-color);
   width: var(--panel-width);
+  flex-shrink: 0;
   position: sticky;
   left: 0;
   top: 0;
@@ -45,19 +47,19 @@ function isActive(path: string) {
   height: 100vh;
 
   border-right: var(--border);
-  border-left: var(--border);
   overflow-y: auto;
 }
 
 .logo {
-  width: 100%;
-  height: 64px;
-
-  font-size: 48px;
+  height: 56px;
+  padding: 0 20px;
 
   display: flex;
   align-items: center;
-  justify-content: center;
+
+  font-size: 22px;
+  font-weight: bold;
+  letter-spacing: 0.02em;
 
   border-bottom: var(--border);
 }
@@ -65,15 +67,29 @@ function isActive(path: string) {
 nav {
   display: flex;
   flex-direction: column;
-  width: 100%;
+  gap: 2px;
+  padding: 8px;
 }
 
 .item {
   display: block;
-  padding: 16px;
+  padding: 8px 12px;
+  border-radius: var(--border-radius);
+
+  color: var(--text-color);
+  text-decoration: none;
+
+  transition: background-color calc(var(--transition-duration) / 2) ease;
+}
+
+.item:hover {
+  background-color: var(--hover-bg-color);
 }
 
 .item.active {
-  background-color: var(--bg-color);
+  /* A tint of the accent works on both themes' backgrounds */
+  background-color: color-mix(in srgb, var(--primary-color) 18%, transparent);
+  color: var(--accent-text-color);
+  font-weight: 600;
 }
 </style>
