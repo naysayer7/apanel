@@ -15,7 +15,6 @@ type DockerWebSocketServer struct {
 }
 
 func (s *DockerWebSocketServer) EventsHandler(w http.ResponseWriter, r *http.Request) {
-	log.Println("Upgrading to WebSocket...")
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		OriginPatterns: []string{"http://localhost:3000", "http://localhost:5173"},
 	})
@@ -33,7 +32,6 @@ func (s *DockerWebSocketServer) EventsHandler(w http.ResponseWriter, r *http.Req
 		case <-ctx.Done():
 			return
 		case event := <-dockerEvents:
-			log.Printf("Sending Docker event to WebSocket: %s %s", event.Type, event.Action)
 			json, err := json.Marshal(event)
 			if err != nil {
 				log.Printf("Failed to marshal event: %v", err)
