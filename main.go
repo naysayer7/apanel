@@ -17,12 +17,7 @@ import (
 	"os"
 )
 
-const (
-	DEFAULT_LISTEN_ADDR = "127.0.0.1:3000"
-	// Static files of the frontend, relative to the working directory.
-	// Without it, the frontend embedded in the binary is served.
-	PUBLIC_DIR = "public"
-)
+const DEFAULT_LISTEN_ADDR = "127.0.0.1:3000"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "connect" {
@@ -58,7 +53,9 @@ func main() {
 			removeExecutable()
 		}
 	} else {
-		config.Parse()
+		if err := config.Parse(); err != nil {
+			log.Fatal("Error parsing config: ", err)
+		}
 		auth.SetPassword(config.Cfg.Password)
 	}
 
@@ -81,15 +78,15 @@ func main() {
 	collectors.StartNetworkCollector()
 	collectors.StartDockerCollector()
 	if !*session {
-		updater.StartAutoUpdater(PUBLIC_DIR, config.AutoUpdate)
+		updater.StartAutoUpdater(config.AutoUpdate)
 	}
 	select {}
 }
 
 func StartServer(ln net.Listener) {
 	server := http.NewServeMux()
-	handlers.RegisterStaticFiles(PUBLIC_DIR, server)
-	handlers.RegisterApiHandlers(server, PUBLIC_DIR)
+	handlers.RegisterStaticFiles(server)
+	handlers.RegisterApiHandlers(server)
 
 	log.Printf("Starting server on %s", ln.Addr())
 	// A closed listener means the session is ending, see exitWithSession

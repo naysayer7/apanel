@@ -5,22 +5,14 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
-	"os"
 	"path"
 	"strings"
 )
 
-// RegisterStaticFiles serves the frontend from publicDir if it has one, otherwise from the
-// copy embedded in the binary. Installs keep using publicDir, which the updater replaces.
-func RegisterStaticFiles(publicDir string, server *http.ServeMux) {
-	var root fs.FS
-	if _, err := os.Stat(path.Join(publicDir, "index.html")); err == nil {
-		root = os.DirFS(publicDir)
-		log.Printf("Serving the frontend from %s", publicDir)
-	} else if root = webui.Embedded(); root != nil {
-		log.Println("Serving the embedded frontend")
-	} else {
-		log.Printf("No frontend: %s has no index.html and none is embedded", publicDir)
+func RegisterStaticFiles(server *http.ServeMux) {
+	root := webui.Embedded()
+	if root == nil {
+		log.Print("No frontend embedded")
 		return
 	}
 

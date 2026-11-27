@@ -61,14 +61,15 @@ func TestDeleteStopsAtMountPoints(t *testing.T) {
 		os.MkdirAll(filepath.Join(dir, filepath.Dir(f)), 0755)
 		os.WriteFile(filepath.Join(dir, f), []byte("x"), 0644)
 	}
-	// tree/mnt and mounted/ pretend to be other filesystems
-	original := deviceOf
-	defer func() { deviceOf = original }()
-	deviceOf = func(info fs.FileInfo) uint64 {
-		if info.Name() == "mnt" || info.Name() == "mounted" {
-			return 2
+	// tree/mnt and mounted/ pretend to be distinct mounts on the same filesystem
+	original := mountID
+	defer func() { mountID = original }()
+	mountID = func(dir *os.File) (string, error) {
+		name := filepath.Base(dir.Name())
+		if name == "mnt" || name == "mounted" {
+			return "2", nil
 		}
-		return 1
+		return "1", nil
 	}
 
 	err := Delete([]string{filepath.Join(dir, "tree")})

@@ -6,7 +6,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+
+	"golang.org/x/sys/unix"
 	"syscall"
 )
 
@@ -15,8 +18,7 @@ var (
 	ErrMountPoint = errors.New("is on another filesystem, not deleted")
 )
 
-// deviceOf returns the device of a file. A variable so that tests can simulate mount points.
-var deviceOf = func(info fs.FileInfo) uint64 {
+func deviceOf(info fs.FileInfo) uint64 {
 	if st, ok := info.Sys().(*syscall.Stat_t); ok {
 		return st.Dev
 	}
@@ -49,58 +51,74 @@ func deletePath(path string) error {
 		return fmt.Errorf("%s: %w", path, ErrProtected)
 	}
 
-	info, err := os.Lstat(path)
+	parentFD, err := unix.Open(filepath.Dir(path), unix.O_PATH|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
 	if err != nil {
-		return err
+		return &os.PathError{Op: "open", Path: path, Err: err}
 	}
-	if !info.IsDir() {
-		return os.Remove(path)
-	}
-	// Deleting a mount point would wipe the mounted filesystem
-	parent, err := os.Lstat(filepath.Dir(path))
-	if err != nil {
-		return err
-	}
-	if deviceOf(info) != deviceOf(parent) {
-		return fmt.Errorf("%s %w", path, ErrMountPoint)
-	}
-	return removeTree(path, deviceOf(info))
+	parent := os.NewFile(uintptr(parentFD), filepath.Dir(path))
+	defer parent.Close()
+	return removeEntry(parent, filepath.Base(path))
 }
 
-// removeTree deletes a directory recursively without leaving its filesystem, like
-// rm --one-file-system: a mounted disk or bind mount inside is kept with its content, and
-// so are the directories containing it. Symlinks are deleted, not followed.
-func removeTree(dir string, device uint64) error {
-	entries, err := os.ReadDir(dir)
+// Read the mount ID of the opened directory, including on kernels predating STATX_MNT_ID.
+var mountID = func(dir *os.File) (string, error) {
+	data, err := os.ReadFile("/proc/self/fdinfo/" + strconv.FormatUint(uint64(dir.Fd()), 10))
+	if err != nil {
+		return "", err
+	}
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if id, ok := strings.CutPrefix(line, "mnt_id:"); ok {
+			return strings.TrimSpace(id), nil
+		}
+	}
+	return "", fmt.Errorf("missing mount ID for %s", dir.Name())
+}
+
+func removeEntry(parent *os.File, name string) error {
+	path := filepath.Join(parent.Name(), name)
+	parentFD := int(parent.Fd())
+	// unlinkat removes regular entries and symlinks without following them.
+	err := unix.Unlinkat(parentFD, name, 0)
+	if !errors.Is(err, unix.EISDIR) {
+		if err != nil {
+			return &os.PathError{Op: "unlink", Path: path, Err: err}
+		}
+		return nil
+	}
+
+	fd, err := unix.Openat(parentFD, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return &os.PathError{Op: "open", Path: path, Err: err}
+	}
+	dir := os.NewFile(uintptr(fd), path)
+	defer dir.Close()
+	parentMount, err := mountID(parent)
+	if err != nil {
+		return err
+	}
+	dirMount, err := mountID(dir)
+	if err != nil {
+		return err
+	}
+	if dirMount != parentMount {
+		return fmt.Errorf("%s: %w", path, ErrMountPoint)
+	}
+
+	names, err := dir.Readdirnames(-1)
 	if err != nil {
 		return err
 	}
 	var errs []error
-	for _, e := range entries {
-		path := filepath.Join(dir, e.Name())
-		info, err := os.Lstat(path)
-		if err != nil {
-			if !errors.Is(err, fs.ErrNotExist) {
-				errs = append(errs, err)
-			}
-			continue
-		}
-		if !info.IsDir() {
-			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				errs = append(errs, err)
-			}
-			continue
-		}
-		if deviceOf(info) != device {
-			errs = append(errs, fmt.Errorf("%s %w", path, ErrMountPoint))
-			continue
-		}
-		if err := removeTree(path, device); err != nil {
+	for _, child := range names {
+		if err := removeEntry(dir, child); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, err)
 		}
 	}
 	if len(errs) > 0 {
 		return errors.Join(errs...)
 	}
-	return os.Remove(dir)
+	if err := unix.Unlinkat(parentFD, name, unix.AT_REMOVEDIR); err != nil {
+		return &os.PathError{Op: "rmdir", Path: path, Err: err}
+	}
+	return nil
 }

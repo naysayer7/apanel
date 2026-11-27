@@ -70,13 +70,12 @@ func TestExtract(t *testing.T) {
 	archive := makeArchive(t, []entry{
 		{"apanel/", tar.TypeDir, ""},
 		{"apanel/apanel", tar.TypeReg, "binary"},
-		{"apanel/public/index.html", tar.TypeReg, "<html>"},
 	})
 	if err := extract(archive, dir); err != nil {
 		t.Fatal(err)
 	}
-	if data, _ := os.ReadFile(filepath.Join(dir, "apanel/public/index.html")); string(data) != "<html>" {
-		t.Errorf("index.html: %q", data)
+	if data, _ := os.ReadFile(filepath.Join(dir, "apanel/apanel")); string(data) != "binary" {
+		t.Errorf("executable: %q", data)
 	}
 
 	for _, bad := range []entry{
@@ -88,48 +87,5 @@ func TestExtract(t *testing.T) {
 		if err := extract(makeArchive(t, []entry{bad}), t.TempDir()); err == nil {
 			t.Errorf("%q: expected an error", bad.name)
 		}
-	}
-}
-
-func TestInstall(t *testing.T) {
-	dir := t.TempDir()
-	write := func(path, content string) {
-		os.MkdirAll(filepath.Dir(path), 0755)
-		if err := os.WriteFile(path, []byte(content), 0755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	read := func(path string) string {
-		data, _ := os.ReadFile(path)
-		return string(data)
-	}
-	exe, public := filepath.Join(dir, "apanel"), filepath.Join(dir, "public")
-	write(exe, "old binary")
-	write(filepath.Join(public, "index.html"), "old index")
-	write(filepath.Join(public, "stale.js"), "old asset")
-	newExe, newPublic := filepath.Join(dir, "staging/apanel"), filepath.Join(dir, "staging/public")
-	write(newExe, "new binary")
-	write(filepath.Join(newPublic, "index.html"), "new index")
-
-	if err := install(exe, newExe, public, newPublic); err != nil {
-		t.Fatal(err)
-	}
-	if read(exe) != "new binary" || read(filepath.Join(public, "index.html")) != "new index" {
-		t.Error("not installed")
-	}
-	if _, err := os.Stat(filepath.Join(public, "stale.js")); err == nil {
-		t.Error("old assets left in public")
-	}
-	if _, err := os.Stat(public + ".old"); err == nil {
-		t.Error("public.old left behind")
-	}
-
-	// A missing new binary must leave the installed files untouched
-	write(filepath.Join(newPublic, "index.html"), "newer index")
-	if err := install(exe, filepath.Join(dir, "staging/missing"), public, newPublic); err == nil {
-		t.Fatal("expected an error")
-	}
-	if read(exe) != "new binary" || read(filepath.Join(public, "index.html")) != "new index" {
-		t.Errorf("not rolled back: %q, %q", read(exe), read(filepath.Join(public, "index.html")))
 	}
 }

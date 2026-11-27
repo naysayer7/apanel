@@ -1,5 +1,5 @@
 // Package updater updates the panel to the latest GitHub release: it replaces the binary
-// and the public directory, then restarts the process in place.
+// and restarts the process in place.
 package updater
 
 import (
@@ -175,9 +175,8 @@ func archiveName() string {
 	return fmt.Sprintf("apanel_linux_%s.tar.gz", runtime.GOARCH)
 }
 
-// Apply installs the latest release over the running one. publicDir is the directory the
-// static files are served from. On success the caller should call Restart.
-func Apply(ctx context.Context, publicDir string) error {
+// Apply installs the latest release over the running one. On success the caller should call Restart.
+func Apply(ctx context.Context) error {
 	if !applying.TryLock() {
 		return errors.New("An update is already in progress")
 	}
@@ -211,9 +210,6 @@ func Apply(ctx context.Context, publicDir string) error {
 	if exe, err = filepath.EvalSymlinks(exe); err != nil {
 		return err
 	}
-	if publicDir, err = filepath.Abs(publicDir); err != nil {
-		return err
-	}
 
 	// Staged next to the binary, so that it can be moved in place with an atomic rename
 	staging, err := os.MkdirTemp(filepath.Dir(exe), ".apanel-update-")
@@ -244,45 +240,12 @@ func Apply(ctx context.Context, publicDir string) error {
 	}
 
 	newExe := filepath.Join(staging, archiveRoot, "apanel")
-	newPublic := filepath.Join(staging, archiveRoot, "public")
 	if err := checkBinary(ctx, newExe, release.Version); err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(newPublic, "index.html")); err != nil {
-		return fmt.Errorf("The release has no public/index.html")
-	}
-
-	return install(exe, newExe, publicDir, newPublic)
-}
-
-// install swaps the public directory, then the binary, restoring the old public directory
-// if the binary can't be replaced. The running process keeps the old binary open.
-func install(exe, newExe, publicDir, newPublic string) error {
-	oldPublic := publicDir + ".old"
-	os.RemoveAll(oldPublic)
-	hadPublic := true
-	if err := os.Rename(publicDir, oldPublic); errors.Is(err, os.ErrNotExist) {
-		hadPublic = false
-	} else if err != nil {
-		return fmt.Errorf("Failed to move the old public directory: %w", err)
-	}
-	if err := os.Rename(newPublic, publicDir); err != nil {
-		if hadPublic {
-			os.Rename(oldPublic, publicDir)
-		}
-		if errors.Is(err, syscall.EXDEV) {
-			return fmt.Errorf("The public directory %s must be on the same filesystem as the binary", publicDir)
-		}
-		return fmt.Errorf("Failed to install the public directory: %w", err)
-	}
 	if err := os.Rename(newExe, exe); err != nil {
-		os.RemoveAll(publicDir)
-		if hadPublic {
-			os.Rename(oldPublic, publicDir)
-		}
 		return fmt.Errorf("Failed to replace the binary: %w", err)
 	}
-	os.RemoveAll(oldPublic)
 	return nil
 }
 
@@ -395,7 +358,7 @@ func Restart() {
 }
 
 // StartAutoUpdater checks for a new release every few hours and installs it when enabled() is true.
-func StartAutoUpdater(publicDir string, enabled func() bool) {
+func StartAutoUpdater(enabled func() bool) {
 	const firstCheck = 1 * time.Minute
 	const interval = 6 * time.Hour
 	if canUpdate() != nil {
@@ -407,7 +370,7 @@ func StartAutoUpdater(publicDir string, enabled func() bool) {
 			if enabled() {
 				status := GetStatus(context.Background(), true)
 				if status.UpdateAvailable && status.CannotUpdate == "" {
-					if err := Apply(context.Background(), publicDir); err != nil {
+					if err := Apply(context.Background()); err != nil {
 						log.Printf("Automatic update failed: %v", err)
 					} else {
 						Restart()

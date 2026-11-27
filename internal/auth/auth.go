@@ -10,6 +10,8 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+const SessionMaxAge = 30 * 24 * 60 * 60 // seconds
+
 type Session struct {
 	LoggedInAt int64 `json:"loggedInAt"`
 }
@@ -29,12 +31,7 @@ func Authenticate(password string) string {
 	}
 	mutex.Lock()
 	defer mutex.Unlock()
-	now := time.Now().Unix()
-
-	sessionId := rand.Text()
-	sessions[sessionId] = Session{LoggedInAt: now}
-
-	return sessionId
+	return newSession()
 }
 
 // SetLoginToken sets a token that logs in once, for session mode where there is no password.
@@ -54,16 +51,27 @@ func AuthenticateToken(token string) string {
 	}
 	loginToken = ""
 
+	return newSession()
+}
+
+// newSession is called with mutex held. Sweep abandoned sessions on login.
+func newSession() string {
+	now := time.Now().Unix()
+	for id, session := range sessions {
+		if now-session.LoggedInAt >= SessionMaxAge {
+			delete(sessions, id)
+		}
+	}
 	sessionId := rand.Text()
-	sessions[sessionId] = Session{LoggedInAt: time.Now().Unix()}
+	sessions[sessionId] = Session{LoggedInAt: now}
 	return sessionId
 }
 
 func CheckSession(sessionId string) bool {
 	mutex.RLock()
 	defer mutex.RUnlock()
-	_, exists := sessions[sessionId]
-	return exists
+	session, exists := sessions[sessionId]
+	return exists && time.Now().Unix()-session.LoggedInAt < SessionMaxAge
 }
 
 func HashPassword(password string) (string, error) {

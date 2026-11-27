@@ -45,7 +45,7 @@ func listenUnix(path string) (net.Listener, error) {
 	if len(path) > maxSocketPath {
 		return nil, fmt.Errorf("socket path %q is longer than %d bytes", path, maxSocketPath)
 	}
-	os.Remove(path)
+	// Let bind reject occupied paths, including stale sockets.
 	ln, err := net.Listen("unix", path)
 	if err != nil {
 		return nil, err

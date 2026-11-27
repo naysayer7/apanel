@@ -207,3 +207,22 @@ func TestDownloadRefusesSpecialFiles(t *testing.T) {
 		t.Error("403 would log the user out")
 	}
 }
+
+func TestPublishNewUploadAfterCompetingWrite(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "document")
+	tmp := filepath.Join(dir, "upload")
+	if err := os.WriteFile(tmp, []byte("pending"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("winner"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := publishNewUpload(tmp, target); !errors.Is(err, ErrExists) {
+		t.Fatalf("expected conflict, got %v", err)
+	}
+	data, err := os.ReadFile(target)
+	if err != nil || string(data) != "winner" {
+		t.Fatalf("winning upload changed: %q, %v", data, err)
+	}
+}

@@ -7,6 +7,8 @@ import (
 	"log"
 	"os"
 	"sync"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 const (
@@ -36,11 +38,18 @@ func Parse() (err error) {
 		}
 	}
 
-	err = json.Unmarshal(bytes, &Cfg)
 	if err != nil {
 		return err
 	}
+	var parsed Config
+	if err := json.Unmarshal(bytes, &parsed); err != nil {
+		return err
+	}
 
+	if _, err := bcrypt.Cost([]byte(parsed.Password)); err != nil {
+		return errors.New("config contains an invalid password hash")
+	}
+	Cfg = parsed
 	return nil
 }
 
@@ -83,6 +92,9 @@ func SetAutoUpdate(enabled bool) error {
 // save writes the config, only readable by its owner as it holds the password hash.
 // It writes a temporary file first, so that a failed write doesn't leave a broken config.
 func save(cfg Config) error {
+	if cfg.Password == "" {
+		return errors.New("cannot save configuration without a password hash")
+	}
 	bytes, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err

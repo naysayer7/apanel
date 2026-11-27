@@ -27,7 +27,7 @@ type SystemStatsResponse struct {
 	CPUUsage    []float64             `json:"cpuUsage"`
 }
 
-func RegisterApiHandlers(server *http.ServeMux, publicDir string) {
+func RegisterApiHandlers(server *http.ServeMux) {
 	dockerWsServer := &docker.DockerWebSocketServer{
 		Subscribe: collectors.SubscribeDockerEvents,
 	}
@@ -55,7 +55,7 @@ func RegisterApiHandlers(server *http.ServeMux, publicDir string) {
 	// Not rate limited: a folder of images loads one thumbnail per file at once
 	server.HandleFunc("GET /api/files/preview", middleware.AuthMiddleware(filesPreviewHandler))
 	server.HandleFunc("GET /api/update", apiMiddleware(updateStatusHandler, limiter, false))
-	server.HandleFunc("POST /api/update/apply", apiMiddleware(updateApplyHandler(publicDir), limiter, false))
+	server.HandleFunc("POST /api/update/apply", apiMiddleware(updateApplyHandler, limiter, false))
 	server.HandleFunc("POST /api/update/auto", apiMiddleware(updateAutoHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/info", apiMiddleware(docker.ApiDockerInfoHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/containers", apiMiddleware(docker.ApiDockerContainersSummaryHandler, limiter, false))
@@ -160,22 +160,20 @@ func updateStatusHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(UpdateStatusResponse{Status: status, AutoUpdate: config.AutoUpdate()})
 }
 
-func updateApplyHandler(publicDir string) middleware.RequestHandler {
-	return func(w http.ResponseWriter, r *http.Request) {
-		// Not the request context: leaving the page mustn't abort the update halfway
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-		defer cancel()
-		if err := updater.Apply(ctx, publicDir); err != nil {
-			helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Update failed", err.Error())
-			return
-		}
-		json.NewEncoder(w).Encode(map[string]string{"message": "Updated, restarting"})
-		// Let the response reach the client before the process is replaced
-		go func() {
-			time.Sleep(500 * time.Millisecond)
-			updater.Restart()
-		}()
+func updateApplyHandler(w http.ResponseWriter, r *http.Request) {
+	// Not the request context: leaving the page mustn't abort the update halfway
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	if err := updater.Apply(ctx); err != nil {
+		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Update failed", err.Error())
+		return
 	}
+	json.NewEncoder(w).Encode(map[string]string{"message": "Updated, restarting"})
+	// Let the response reach the client before the process is replaced
+	go func() {
+		time.Sleep(500 * time.Millisecond)
+		updater.Restart()
+	}()
 }
 
 func updateAutoHandler(w http.ResponseWriter, r *http.Request) {
@@ -326,7 +324,7 @@ func setSessionCookie(w http.ResponseWriter, sessionId string) {
 		Value: sessionId,
 		// Without a path, the cookie would only be sent to the directory of the login URL
 		Path:     "/",
-		MaxAge:   3600 * 24 * 30,
+		MaxAge:   auth.SessionMaxAge,
 		HttpOnly: true,
 		// Not sent with requests from other sites: a page elsewhere can't use the session to post
 		// forms to the panel (uploads, killing processes...)

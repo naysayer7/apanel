@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 var (
@@ -262,11 +264,31 @@ func saveFile(part *multipart.Part, dir string, overwrite bool) (string, error) 
 	if err := tmp.Close(); err != nil {
 		return fail(err)
 	}
-	if err := os.Rename(tmpName, target); err != nil {
+	if overwrite {
+		err = os.Rename(tmpName, target)
+	} else {
+		err = publishNewUpload(tmpName, target)
+	}
+	if err != nil {
 		os.Remove(tmpName)
 		return "", fmt.Errorf("%s: %w", name, err)
 	}
 	return name, nil
+}
+
+// Publish the completed upload only if the destination is still free.
+func publishNewUpload(tmpName, target string) error {
+	err := unix.Renameat2(unix.AT_FDCWD, tmpName, unix.AT_FDCWD, target, unix.RENAME_NOREPLACE)
+	if errors.Is(err, unix.ENOSYS) || errors.Is(err, unix.EINVAL) || errors.Is(err, unix.EOPNOTSUPP) {
+		err = os.Link(tmpName, target)
+		if err == nil {
+			return os.Remove(tmpName)
+		}
+	}
+	if errors.Is(err, fs.ErrExist) {
+		return ErrExists
+	}
+	return err
 }
 
 // ValidateName accepts plain file names: no directories, no "." or "..".
