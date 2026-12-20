@@ -23,13 +23,6 @@ onMounted(async () => {
 
 <template>
   <div>
-    <div class="header">
-      <h2>{{ engine?.name === 'podman' ? 'Podman' : 'Docker' }}</h2>
-      <span v-if="engine" class="engine" :title="engine.host">
-        v{{ engine.version }} · API {{ engine.apiVersion }}
-      </span>
-      <span v-else-if="engineError" class="engine error" :title="engineError">Not connected</span>
-    </div>
     <nav class="tabs">
       <RouterLink
         v-for="tab in tabs"
@@ -39,6 +32,16 @@ onMounted(async () => {
       >
         {{ tab.name }}
       </RouterLink>
+      <div class="header">
+        <span
+          v-if="engine"
+          class="engine dot online mono"
+          :title="`v${engine.version} · API ${engine.apiVersion}`"
+        >
+          {{ engine.host }}
+        </span>
+        <span v-else-if="engineError" class="engine error" :title="engineError">Not connected</span>
+      </div>
     </nav>
     <!-- Keyed so details views are recreated when only the route param changes -->
     <RouterView :key="$route.path" />
@@ -48,7 +51,8 @@ onMounted(async () => {
 <style scoped>
 .header {
   display: flex;
-  align-items: baseline;
+  margin-left: auto;
+  align-items: center;
   gap: 12px;
 }
 
@@ -67,19 +71,23 @@ h2 {
 
 .tabs {
   display: flex;
-  gap: 4px;
+  gap: 18px;
+  flex-wrap: wrap;
   border-bottom: var(--border);
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
 
 .tab {
-  padding: 8px 16px;
-  color: var(--text-color);
+  padding: 7px 9px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--secondary-text-color);
   text-decoration: none;
   border-bottom: 2px solid transparent;
 }
 
 .tab.active {
+  color: var(--accent-text-color);
   border-bottom-color: var(--primary-color);
 }
 </style>

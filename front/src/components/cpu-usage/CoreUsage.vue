@@ -1,45 +1,30 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import ProgressBar from '../ProgressBar.vue'
-import { padLeft } from '@/utils/string.ts'
-
-const { coreIndex, value } = defineProps<{
-  coreIndex: number
-  value: number
-}>()
-
-const usageColor = computed(() => {
-  if (value < 50) {
-    return 'green'
-  } else if (value < 80) {
-    return 'orange'
-  } else {
-    return 'red'
-  }
-})
+defineProps<{ coreIndex: number; value: number }>()
 </script>
-
 <template>
-  <div class="core-usage-wrapper">
-    <ProgressBar :value="value" :style="{ color: usageColor }">
-      <template #left>
-        <div class="number">{{ padLeft(coreIndex.toString(), 2, '0') }}</div>
-      </template>
-      <template #right>
-        <div class="percentage">{{ padLeft(value.toFixed(0), 2, '0') }}%</div>
-      </template>
-    </ProgressBar>
+  <div class="core mono">
+    <span class="muted">{{ String(coreIndex).padStart(2, '0') }}</span
+    ><ProgressBar
+      :value="value"
+      :style="{
+        color:
+          value >= 80
+            ? 'var(--danger-color)'
+            : value >= 50
+              ? 'var(--warning-color)'
+              : 'var(--success-color)',
+      }"
+    /><span>{{ value.toFixed(0) }}%</span>
   </div>
 </template>
-
 <style scoped>
-.core-usage-wrapper {
-  display: flex;
+.core {
+  display: grid;
+  grid-template-columns: auto 1fr 4ch;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-
-  width: 100%;
-  height: 100%;
+  gap: 5px;
+  text-align: right;
+  font-size: 11px;
 }
 </style>

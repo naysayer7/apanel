@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SearchField from '@/components/SearchField.vue'
 import { computed, ref } from 'vue'
 import { getSockets, type Socket } from '@/api/network'
 import type { ApiErrorResponse } from '@/api/client'
@@ -8,7 +9,7 @@ import ErrorMessage from '../ErrorMessage.vue'
 
 const sockets = ref<Socket[]>()
 const error = ref<ApiErrorResponse>()
-const listeningOnly = ref(true)
+const state = ref('all')
 const protocol = ref<'all' | 'tcp' | 'udp'>('all')
 const search = ref('')
 
@@ -46,7 +47,11 @@ function localEndpoint(s: Socket) {
 const filtered = computed(() => {
   const query = search.value.trim().toLowerCase()
   return (sockets.value ?? [])
-    .filter((s) => !listeningOnly.value || isListening(s))
+    .filter(
+      (s) =>
+        state.value === 'all' ||
+        (state.value === 'listening' ? isListening(s) : s.state === state.value),
+    )
     .filter((s) => protocol.value === 'all' || s.protocol === protocol.value)
     .filter(
       (s) =>
@@ -83,13 +88,22 @@ const exposedCount = computed(() => (sockets.value ?? []).filter(isExposed).leng
         interfaces
       </span>
       <div class="filters">
-        <input v-model="search" type="search" placeholder="Port, address, process, user..." />
-        <select v-model="protocol">
+        <SearchField v-model="search" placeholder="Port, address, process, user..." />
+        <select v-model="protocol" aria-label="Protocol">
           <option value="all">TCP + UDP</option>
           <option value="tcp">TCP</option>
           <option value="udp">UDP</option>
         </select>
-        <label><input v-model="listeningOnly" type="checkbox" /> Listening only</label>
+        <select v-model="state" aria-label="Socket state">
+          <option value="all">All states</option>
+          <option value="listening">Listening</option>
+          <option
+            v-for="value in new Set(sockets?.filter((s) => !isListening(s)).map((s) => s.state))"
+            :key="value"
+          >
+            {{ value }}
+          </option>
+        </select>
       </div>
     </div>
 
@@ -131,7 +145,9 @@ const exposedCount = computed(() => (sockets.value ?? []).filter(isExposed).leng
           :class="{ exposed: isExposed(s) }"
         >
           <td>{{ s.protocol }}{{ s.family === 6 ? '6' : '' }}</td>
-          <td :class="{ muted: s.state === 'TIME-WAIT' }">{{ s.state }}</td>
+          <td class="dot" :class="s.state === 'ESTAB' ? 'good' : 'muted'">
+            {{ isListening(s) ? 'Listening' : s.state === 'ESTAB' ? 'Established' : s.state }}
+          </td>
           <td>
             <span class="mono">{{ localEndpoint(s) }}</span>
             <span
@@ -142,7 +158,9 @@ const exposedCount = computed(() => (sockets.value ?? []).filter(isExposed).leng
               all interfaces
             </span>
           </td>
-          <td class="mono muted">{{ endpoint(s.remoteAddr, s.remotePort) }}</td>
+          <td class="mono muted">
+            {{ isListening(s) ? '—' : endpoint(s.remoteAddr, s.remotePort) }}
+          </td>
           <td>
             <RouterLink
               v-if="s.pid"
@@ -173,53 +191,33 @@ const exposedCount = computed(() => (sockets.value ?? []).filter(isExposed).leng
 </template>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 8px;
-}
-
-h3 {
-  margin: 0;
-}
-
 .filters {
   margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
-
-input[type='search'],
-select {
-  background-color: var(--lighter-bg-color);
-  color: var(--text-color);
-  border: var(--border);
-  border-radius: var(--border-radius);
-  padding: 4px 8px;
-}
-
-input[type='search'] {
+.filters label {
   width: 240px;
 }
-
-.num {
-  text-align: right;
+td:not(:nth-child(2)) {
+  font-family: var(--monospace-font);
 }
-
+td:nth-child(2) {
+  white-space: nowrap;
+}
 /* Inset shadow instead of a border, so the columns don't shift */
 tr.exposed td:first-child {
-  box-shadow: inset 3px 0 0 var(--warning-color);
+  box-shadow: inset 3px 0 0 var(--exposed-marker);
 }
 
 .badge {
+  display: inline-block;
+  font-family: 'Inter Variable', sans-serif;
+  line-height: 16px;
   margin-left: 8px;
   padding: 0 6px;
-  font-size: 0.8em;
+  font-size: 11px;
   white-space: nowrap;
-  color: var(--warning-color);
-  border: var(--border-size) solid var(--warning-color);
+  color: var(--exposed-text);
+  border: var(--border-size) solid var(--exposed-border);
   border-radius: var(--border-radius);
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PhCaretDown } from '@phosphor-icons/vue'
 defineProps<{
   collapsed: boolean
   disabled?: boolean
@@ -12,12 +13,14 @@ const emit = defineEmits<{
 <template>
   <button
     :disabled="disabled"
+    :aria-expanded="!collapsed"
+    :aria-label="collapsed ? 'Expand' : 'Collapse'"
     @click="emit('click', $event)"
     :class="{
       collapsed,
     }"
   >
-    ^
+    <PhCaretDown weight="bold" :size="13" />
   </button>
 </template>
 
@@ -27,7 +30,7 @@ button {
   color: inherit;
   border: none;
   cursor: pointer;
-  padding: 8px;
+  padding: 2px;
 
   will-change: transform;
   transition: transform var(--transition-duration) ease-in-out;
@@ -43,6 +46,6 @@ button:disabled {
 }
 
 button.collapsed {
-  transform: rotate(180deg);
+  transform: rotate(-90deg);
 }
 </style>

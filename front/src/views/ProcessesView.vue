@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import RowActions from '@/components/RowActions.vue'
+import { PhArrowsClockwise } from '@phosphor-icons/vue'
+import SearchField from '@/components/SearchField.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -76,18 +79,15 @@ const sortKey = ref<SortKey>('cpu')
 const sortDesc = ref(true)
 const pendingPids = ref(new Set<number>())
 
-useInterval(
-  async () => {
-    try {
-      response.value = await getProcesses()
-      loadError.value = undefined
-    } catch (e) {
-      loadError.value = e as ApiErrorResponse
-    }
-  },
-  2000,
-  true,
-)
+async function refresh() {
+  try {
+    response.value = await getProcesses()
+    loadError.value = undefined
+  } catch (e) {
+    loadError.value = e as ApiErrorResponse
+  }
+}
+useInterval(refresh, 2000, true)
 
 const processes = computed(() => response.value?.processes ?? [])
 
@@ -150,17 +150,21 @@ async function signal(p: Process, signal: ProcessSignal) {
   <div class="processes">
     <SystemOverview class="overview" />
     <div class="toolbar">
-      <h2>Processes</h2>
-      <span v-if="response" class="muted">
-        {{ summary.total }} total ({{ summary.kernel }} kernel threads) · {{ summary.running }}
+      <SearchField v-model="search" placeholder="PID, command, user..." /><label
+        ><input v-model="hideKernel" type="checkbox" /> Hide kernel threads</label
+      >
+      <span
+        v-if="response"
+        class="muted"
+        :title="`CPU ${summary.cpu.toFixed(0)}% of ${response.cores * 100}%`"
+      >
+        {{ summary.total }} total · {{ summary.kernel }} kernel threads · {{ summary.running }}
         running
         <template v-if="summary.zombie"> · {{ summary.zombie }} zombie</template>
-        · CPU {{ summary.cpu.toFixed(0) }}% of {{ response.cores * 100 }}%
       </span>
-      <div class="filters">
-        <input v-model="search" type="search" placeholder="PID, command, user..." />
-        <label><input v-model="hideKernel" type="checkbox" /> Hide kernel threads</label>
-      </div>
+      <button class="secondary" title="Refresh" aria-label="Refresh" @click="refresh">
+        <PhArrowsClockwise weight="duotone" :size="16" />
+      </button>
     </div>
 
     <ErrorMessage :error="loadError" @dismiss="loadError = undefined" />
@@ -172,13 +176,13 @@ async function signal(p: Process, signal: ProcessSignal) {
           <th
             v-for="column in COLUMNS"
             :key="column.key"
-            :class="['sortable', { num: column.num }]"
+            :class="['sortable', { goodSort: sortKey === column.key, num: column.num }]"
             :title="column.title"
             @click="sortBy(column.key)"
           >
             {{ column.label }}
             <span class="sort-arrow">{{
-              sortKey === column.key ? (sortDesc ? '▼' : '▲') : ''
+              sortKey === column.key ? (sortDesc ? '↓' : '↑') : ''
             }}</span>
           </th>
           <th></th>
@@ -187,14 +191,23 @@ async function signal(p: Process, signal: ProcessSignal) {
       <tbody>
         <tr v-for="p in filtered" :key="p.pid">
           <td class="num mono">{{ p.pid }}</td>
-          <td>{{ p.user }}</td>
+          <td class="mono">{{ p.user }}</td>
           <td class="command mono" :title="p.command">
             <span :class="{ muted: p.kernel }">{{ p.command }}</span>
           </td>
-          <td :class="['state', { warning: p.state === 'Z' || p.state === 'D' }]">
+          <td
+            :class="[
+              'state dot muted',
+              { good: p.state === 'R', warning: p.state === 'Z' || p.state === 'D' },
+            ]"
+          >
             {{ STATES[p.state] ?? p.state }}
           </td>
-          <td class="num mono">{{ p.cpu.toFixed(1) }}</td>
+          <td class="num mono">
+            <div class="usage" :style="{ '--load': Math.min(100, p.cpu) + '%' }">
+              {{ p.cpu.toFixed(1) }}
+            </div>
+          </td>
           <td class="num mono" :title="`${p.memoryPercent.toFixed(1)}% of RAM`">
             {{ formatBytes(p.memory) }}
           </td>
@@ -203,14 +216,14 @@ async function signal(p: Process, signal: ProcessSignal) {
             {{ formatRelativeTime(p.startTime) }}
           </td>
           <td>
-            <div v-if="!p.kernel" class="actions">
+            <RowActions v-if="!p.kernel" :label="p.command" :detail="`PID ${p.pid}`">
               <button
                 class="secondary"
                 :disabled="pendingPids.has(p.pid)"
                 title="Send SIGTERM: ask the process to exit"
                 @click="signal(p, 'TERM')"
               >
-                Terminate
+                Terminate <code class="muted">SIGTERM</code>
               </button>
               <button
                 class="danger"
@@ -218,9 +231,9 @@ async function signal(p: Process, signal: ProcessSignal) {
                 title="Send SIGKILL: stop the process immediately"
                 @click="signal(p, 'KILL')"
               >
-                Kill
+                Force kill <code>SIGKILL</code>
               </button>
-            </div>
+            </RowActions>
           </td>
         </tr>
         <tr v-if="filtered.length === 0">
@@ -229,79 +242,71 @@ async function signal(p: Process, signal: ProcessSignal) {
       </tbody>
     </table>
     <LoaderBlock v-else-if="!loadError" />
+    <footer v-if="response" class="muted">
+      {{ filtered.length }} of {{ summary.total }} visible processes
+      <span v-if="!loadError" class="dot online">Live updates</span>
+    </footer>
   </div>
 </template>
 
 <style scoped>
-.overview {
-  margin-bottom: 24px;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-
-h2 {
-  margin: 0;
-}
-
-.filters {
+.toolbar .muted {
   margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
-
-input[type='search'] {
-  width: 240px;
-  background-color: var(--lighter-bg-color);
-  color: var(--text-color);
-  border: var(--border);
-  border-radius: var(--border-radius);
-  padding: 4px 8px;
+.toolbar label:first-child {
+  width: 260px;
 }
-
-.sortable {
+.toolbar button {
+  width: 32px;
+  padding: 0;
+}
+.data-table th.sortable {
   cursor: pointer;
   user-select: none;
 }
-
-.sort-arrow {
-  display: inline-block;
-  width: 1em;
-  font-size: 0.8em;
+.goodSort {
+  color: var(--accent-text-color);
 }
-
-.num {
-  text-align: right;
+td {
+  white-space: nowrap;
+  height: 31px;
 }
-
+td:nth-child(2) {
+  min-width: 100px;
+}
 .command {
-  max-width: 0;
   width: 100%;
-  overflow: hidden;
+  min-width: 165px;
+  max-width: 0;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: hidden;
 }
-
-.state,
-.nowrap {
-  white-space: nowrap;
+.usage {
+  min-width: 56px;
+  background: linear-gradient(to right, var(--hover-bg-color) var(--load), transparent 0);
 }
-
+tr:hover .usage {
+  background: linear-gradient(to right, var(--border-color) var(--load), transparent 0);
+}
 .warning {
   color: var(--warning-color);
 }
-
-.muted {
-  color: var(--secondary-text-color);
+footer {
+  display: flex;
+  justify-content: space-between;
+  margin: 7px 2px;
+  font-size: 11px;
 }
-
-.actions button {
-  padding: 0.1em 0.5em;
-  font-size: 0.85em;
+@media (min-width: 1200px) {
+  td:nth-child(2),
+  td:nth-child(4),
+  td:nth-child(6),
+  td:nth-child(8) {
+    min-width: 120px;
+  }
+  td:first-child,
+  td:nth-child(7) {
+    min-width: 78px;
+  }
 }
 </style>

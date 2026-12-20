@@ -1,58 +1,37 @@
-<script lang="ts" setup>
-import type { HostInfoResponse } from '@/api/host-info';
-import { useInterval } from '@/utils/hooks';
-import { ref, watch } from 'vue';
-
-const props = defineProps<{
-  info: HostInfoResponse | undefined
-}>()
-
-const uptime = ref<string>('...');
-
-useInterval(() => {
-  uptime.value = calculateUptime()
-}, 1000)
-
-watch(() => props.info, () => {
-  uptime.value = calculateUptime()
-}, { immediate: true })
-
-
-function calculateUptime(): string {
-  if (!props.info) {
-    return '...'
-  }
-  const currentTime = Math.floor(Date.now() / 1000)
-  const seconds = currentTime - props.info.bootTime
-  const days = Math.floor(seconds / (3600 * 24))
-  const hours = Math.floor((seconds % (3600 * 24)) / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  const secs = Math.floor(seconds % 60)
-
-  return `${days}d ${hours}h ${minutes}m ${secs}s`
-}
+<script setup lang="ts">
+import { inject, type Ref } from 'vue'
+import type { HostInfoResponse } from '@/api/host-info'
+const info = inject<Ref<HostInfoResponse | undefined>>('host')
 </script>
-
 <template>
-  <div class="host-info-wrapper">
-    <div class="item">
-      <span class="label">Hostname: </span>
-      <span class="value">{{ props.info?.hostname || '...' }}</span>
-    </div>
-    <div class="item">
-      <span class="label">OS: </span>
-      <span class="value">{{ props.info?.os || '...' }}, {{ props.info?.platform || '...' }} {{
-        props.info?.platformVersion }}</span>
-    </div>
-    <div class="item">
-      <span class="label">Kernel: </span>
-      <span class="value">{{ props.info?.kernelVersion || '...' }} {{ props.info?.kernelArch }}</span>
-    </div>
-    <div class="item">
-      <span class="label">Uptime: </span>
-      <span class="value">{{ uptime }}</span>
-    </div>
-  </div>
+  <section>
+    <h4>System</h4>
+    <dl v-if="info">
+      <dt>Hostname</dt>
+      <dd>{{ info.hostname }}</dd>
+      <dt>OS</dt>
+      <dd>{{ info.platform || info.os }} {{ info.platformVersion }}</dd>
+      <dt>Kernel</dt>
+      <dd>{{ info.kernelVersion }}</dd>
+      <dt>Architecture</dt>
+      <dd>{{ info.kernelArch }}</dd>
+    </dl>
+    <span v-else class="muted">—</span>
+  </section>
 </template>
-
-<style scoped></style>
+<style scoped>
+dl {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 4px 0;
+  margin: 6px 0 0;
+}
+dt {
+  color: var(--secondary-text-color);
+}
+dd {
+  margin: 0;
+  font-family: var(--monospace-font);
+  overflow-wrap: anywhere;
+}
+</style>

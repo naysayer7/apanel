@@ -10,7 +10,7 @@ const props = defineProps<{
   size?: number
 }>()
 
-const WIDTH = 120
+const WIDTH = 142
 const HEIGHT = 28
 // Room for the 2px stroke at the edges
 const PAD = 2
@@ -72,7 +72,7 @@ const tooltip = computed(() => {
         <circle class="tx-dot" :cx="tooltip.x" :cy="y(tooltip.tx)" r="2.5" />
       </template>
     </svg>
-    <div v-if="tooltip" class="tooltip">
+    <div v-if="tooltip" class="tooltip" :style="{ left: tooltip.x + 'px' }">
       <div><span class="swatch rx-swatch"></span>RX {{ formatBytes(tooltip.rx) }}/s</div>
       <div><span class="swatch tx-swatch"></span>TX {{ formatBytes(tooltip.tx) }}/s</div>
       <div class="when">{{ tooltip.when }}</div>
@@ -94,7 +94,7 @@ svg {
 
 polyline {
   fill: none;
-  stroke-width: 2;
+  stroke-width: 1.5;
   stroke-linejoin: round;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
@@ -122,7 +122,7 @@ polyline {
 .rx-dot,
 .tx-dot {
   stroke: var(--bg-color);
-  stroke-width: 2;
+  stroke-width: 1.5;
 }
 
 .rx-dot {
@@ -136,7 +136,8 @@ polyline {
 .tooltip {
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
+  transform: translateX(-45%);
+  min-width: 126px;
   z-index: 10;
   padding: 6px 8px;
   white-space: nowrap;

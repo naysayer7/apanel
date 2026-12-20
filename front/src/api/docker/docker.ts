@@ -174,3 +174,8 @@ export async function getDockerNetworks(): Promise<DockerNetworkSummary[]> {
 export async function inspectDockerNetwork(id: string): Promise<DockerInspect> {
   return (await get(`/docker/networks/${encodeURIComponent(id)}`)) as DockerInspect
 }
+
+export type CpuSamples = Record<string, { total: number; read: string }>
+export async function getDockerCpu(): Promise<CpuSamples> {
+  return (await get('/docker/cpu')) as CpuSamples
+}

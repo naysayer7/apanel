@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PhArrowsClockwise } from '@phosphor-icons/vue'
 import { computed, ref } from 'vue'
 import { getNetworkInterfaces, type NetworkInterface } from '@/api/network'
 import type { ApiErrorResponse } from '@/api/client'
@@ -11,7 +12,7 @@ import RateSparkline from './RateSparkline.vue'
 
 const interfaces = ref<NetworkInterface[]>()
 const error = ref<ApiErrorResponse>()
-const showContainer = ref(false)
+const showContainer = ref(true)
 
 /** Interfaces created for containers and VMs: veth pairs and Docker/Podman/libvirt bridges */
 const CONTAINER_INTERFACE = /^(veth|docker|podman|br-|cni|virbr|vnet|flannel|cali)/
@@ -20,18 +21,15 @@ function isContainer(i: NetworkInterface) {
   return i.virtual && CONTAINER_INTERFACE.test(i.name)
 }
 
-useInterval(
-  async () => {
-    try {
-      interfaces.value = await getNetworkInterfaces()
-      error.value = undefined
-    } catch (e) {
-      error.value = e as ApiErrorResponse
-    }
-  },
-  1000,
-  true,
-)
+async function refresh() {
+  try {
+    interfaces.value = await getNetworkInterfaces()
+    error.value = undefined
+  } catch (e) {
+    error.value = e as ApiErrorResponse
+  }
+}
+useInterval(refresh, 1000, true)
 
 /** Physical interfaces first, loopback last */
 const sorted = computed(() => {
@@ -62,8 +60,10 @@ function problems(i: NetworkInterface) {
       <label>
         <input v-model="showContainer" type="checkbox" />
         Show container interfaces
-        <span v-if="hiddenCount" class="muted">({{ hiddenCount }} hidden)</span>
-      </label>
+        <span v-if="hiddenCount" class="muted">({{ hiddenCount }} hidden)</span> </label
+      ><button class="secondary" @click="refresh">
+        <PhArrowsClockwise weight="duotone" :size="15" />Refresh
+      </button>
     </div>
 
     <ErrorMessage :error="error" @dismiss="error = undefined" />
@@ -71,7 +71,6 @@ function problems(i: NetworkInterface) {
     <table v-if="interfaces" class="data-table">
       <thead>
         <tr>
-          <th class="narrow"></th>
           <th>Name</th>
           <th>Addresses</th>
           <th class="num" title="Received (download): incoming bytes per second">
@@ -105,9 +104,7 @@ function problems(i: NetworkInterface) {
         <tr v-for="i in visible" :key="i.name">
           <td>
             <StatusIndicator :state="i.up ? 'green' : 'gray'" :tooltip="i.up ? 'up' : 'down'" />
-          </td>
-          <td>
-            <div>{{ i.name }}</div>
+            <strong>{{ i.name }}</strong>
             <div class="muted small">
               {{
                 [i.virtual ? 'virtual' : '', i.mac, i.mtu ? `MTU ${i.mtu}` : '']
@@ -116,7 +113,7 @@ function problems(i: NetworkInterface) {
               }}
             </div>
           </td>
-          <td class="mono small">
+          <td class="mono">
             <div v-for="addr in i.addrs" :key="addr">{{ addr }}</div>
           </td>
           <td class="num mono">{{ formatBytes(current(i.rxRate)) }}</td>
@@ -124,10 +121,12 @@ function problems(i: NetworkInterface) {
           <td><RateSparkline :rx="i.rxRate" :tx="i.txRate" /></td>
           <td class="num mono">{{ formatBytes(i.rxBytes) }}</td>
           <td class="num mono">{{ formatBytes(i.txBytes) }}</td>
-          <td :class="['small', { muted: !problems(i) }]">{{ problems(i) || 'None' }}</td>
+          <td :class="['small', { muted: !problems(i), issue: problems(i) }]">
+            {{ problems(i) || 'None' }}
+          </td>
         </tr>
         <tr v-if="visible.length === 0">
-          <td colspan="9" class="muted">No interfaces</td>
+          <td colspan="8" class="muted">No interfaces</td>
         </tr>
       </tbody>
     </table>
@@ -136,31 +135,28 @@ function problems(i: NetworkInterface) {
 </template>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
+.toolbar button {
+  margin-left: auto;
 }
-
-h3 {
-  margin: 0;
+.toolbar label {
+  margin-left: 24px;
 }
-
-.narrow {
-  width: 24px;
+td {
+  height: 56px;
 }
-
-.num {
-  text-align: right;
-  white-space: nowrap;
-}
-
 .small {
-  font-size: 0.85em;
+  font-size: 11px;
+  margin-top: 3px;
 }
-
-.muted {
-  color: var(--secondary-text-color);
+.issue {
+  color: var(--warning-color);
+}
+strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.swatch {
+  width: 7px;
+  height: 7px;
 }
 </style>

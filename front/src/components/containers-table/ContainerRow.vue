@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CpuCell from './CpuCell.vue'
 import type { DockerContainerAction, DockerContainerSummary } from '@/api/docker/docker.ts'
 import { computed } from 'vue'
 import StatusIndicator from '../StatusIndicator.vue'
@@ -25,7 +26,7 @@ const indicatorState = computed(() => {
     case 'running':
       return 'green'
     case 'exited':
-      return 'red'
+      return 'gray'
     case 'paused':
       return 'blue'
     case 'restarting':
@@ -43,7 +44,7 @@ const ports = computed(() => {
   const published = new Map<string, { label: string; href: string }>()
   for (const port of props.container.ports) {
     if (!port.publicPort) continue
-    const label = `${port.publicPort}:${port.privatePort}/${port.type}`
+    const label = `${port.publicPort} → ${port.privatePort}${port.type === 'tcp' ? '' : '/' + port.type}`
     published.set(label, { label, href: `//${window.location.hostname}:${port.publicPort}` })
   }
   return [...published.values()]
@@ -57,14 +58,17 @@ function action(action: DockerContainerAction) {
 <template>
   <tr>
     <td></td>
-    <td><StatusIndicator :state="indicatorState" :tooltip="container.state" /></td>
+    <td></td>
     <td :class="{ nested }">
       <RouterLink :to="`/docker/containers/${container.id}`">{{ name }}</RouterLink>
     </td>
     <td>
       <RouterLink :to="`/docker/images/${container.imageId}`">{{ container.image }}</RouterLink>
     </td>
-    <td class="muted">{{ container.status }}</td>
+    <td :class="container.state === 'running' ? 'good' : 'muted'">
+      <StatusIndicator :state="indicatorState" :tooltip="container.state" />{{ container.status }}
+    </td>
+    <CpuCell :ids="[container.id]" />
     <td>
       <a v-for="port in ports" :key="port.label" class="port" :href="port.href" target="_blank">{{
         port.label
@@ -72,7 +76,7 @@ function action(action: DockerContainerAction) {
     </td>
     <td class="muted">{{ formatRelativeTime(container.created) }}</td>
     <td>
-      <div class="actions">
+      <div class="row-buttons" role="group" :aria-label="name || container.id">
         <button v-if="running" :disabled="pending" @click="action('stop')">Stop</button>
         <button v-else :disabled="pending" @click="action('start')">Start</button>
         <button class="secondary" :disabled="pending" @click="action('restart')">Restart</button>
@@ -84,7 +88,31 @@ function action(action: DockerContainerAction) {
 
 <style scoped>
 .nested {
-  padding-left: 24px;
+  position: relative;
+}
+.nested:before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: -1px;
+  height: 50%;
+  width: 11px;
+  border-left: var(--border);
+  border-bottom: var(--border);
+}
+tr:not(:last-child) .nested:after {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 48%;
+  height: 54%;
+  border-left: var(--border);
+}
+td:nth-child(4) a,
+.port {
+  color: inherit;
+  font-family: var(--monospace-font);
+  overflow-wrap: anywhere;
 }
 
 .port {

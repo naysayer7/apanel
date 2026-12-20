@@ -1,30 +1,36 @@
 <script setup lang="ts">
-import LoaderBlock from '../LoaderBlock.vue'
 import CoreUsage from './CoreUsage.vue'
-
-const { cpuUsage } = defineProps<{
-  cpuUsage: number[] | undefined
-}>()
+defineProps<{ cpuUsage: number[] | undefined }>()
 </script>
-
 <template>
-  <LoaderBlock v-if="!cpuUsage" />
-  <div v-else class="cpu-usage-wrapper">
-    <CoreUsage v-for="(usage, index) in cpuUsage" :key="index" :coreIndex="index" :value="usage" />
-  </div>
+  <section>
+    <h4>
+      CPU usage
+      <template v-if="cpuUsage?.length"
+        ><span class="good"
+          >{{ (cpuUsage.reduce((a, b) => a + b, 0) / cpuUsage.length).toFixed(1) }}%</span
+        ><small class="muted">{{ cpuUsage.length }} threads</small></template
+      >
+    </h4>
+    <div class="cores">
+      <CoreUsage v-for="(value, i) in cpuUsage" :key="i" :core-index="i" :value="value" />
+    </div>
+  </section>
 </template>
-
 <style scoped>
-.loader-block,
-.cpu-usage-wrapper {
-  max-height: 100px;
+.good {
+  margin-left: 12px;
 }
-
-.cpu-usage-wrapper {
-  width: 100%;
-
+small {
+  float: right;
+  font-weight: 500;
+}
+.cores {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 7px 12px;
+  margin-top: 8px;
+  max-height: 150px;
+  overflow: auto;
 }
 </style>

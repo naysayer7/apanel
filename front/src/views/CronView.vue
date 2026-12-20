@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import RowActions from '@/components/RowActions.vue'
+import { downloadUrl } from '@/api/files'
+import { PhArrowsClockwise } from '@phosphor-icons/vue'
 import { computed, onMounted, ref } from 'vue'
 import { getCronTables, type CronTables } from '@/api/cron'
 import type { ApiErrorResponse } from '@/api/client'
@@ -50,8 +53,10 @@ function anacronPeriod(period: string): string {
 <template>
   <div class="cron">
     <div class="toolbar">
-      <h2>Cron</h2>
-      <button class="secondary" :disabled="loading" @click="refresh">Refresh</button>
+      <h3>Jobs</h3>
+      <button class="secondary" :disabled="loading" @click="refresh">
+        <PhArrowsClockwise weight="duotone" :size="15" />Refresh
+      </button>
     </div>
 
     <ErrorMessage :error="error" @dismiss="error = undefined" />
@@ -60,7 +65,6 @@ function anacronPeriod(period: string): string {
       <div v-for="warning in tables.warnings" :key="warning" class="notice">{{ warning }}</div>
 
       <section>
-        <h3>Jobs</h3>
         <table class="data-table">
           <thead>
             <tr>
@@ -76,9 +80,8 @@ function anacronPeriod(period: string): string {
           <tbody>
             <tr v-for="job in jobs" :key="`${job.source}:${job.line}`">
               <td class="nowrap">
-                <div class="mono">{{ job.schedule }}</div>
+                <div class="mono" :title="describeSchedule(job.schedule)">{{ job.schedule }}</div>
                 <div v-if="job.error" class="invalid">{{ job.error }}</div>
-                <div v-else class="muted small">{{ describeSchedule(job.schedule) }}</div>
               </td>
               <td class="nowrap">
                 <span v-if="job.nextRun" :title="formatDate(job.nextRun)">
@@ -88,7 +91,7 @@ function anacronPeriod(period: string): string {
               </td>
               <td>{{ job.user }}</td>
               <td class="mono command">{{ job.command }}</td>
-              <td class="muted small nowrap">{{ job.source }}:{{ job.line }}</td>
+              <td class="muted nowrap">{{ job.source }}:{{ job.line }}</td>
             </tr>
             <tr v-if="jobs.length === 0">
               <td colspan="5" class="muted">No jobs</td>
@@ -114,9 +117,19 @@ function anacronPeriod(period: string): string {
           <tbody>
             <tr v-for="script in scripts" :key="script.path">
               <td class="capitalize">{{ script.period }}</td>
-              <td class="mono">{{ script.path }}</td>
-              <td :class="script.executable ? 'muted' : 'invalid'">
-                {{ script.executable ? '' : 'Not executable, skipped' }}
+              <td class="mono script">{{ script.path }}</td>
+              <td class="num">
+                <span v-if="!script.executable" class="invalid">Not executable, skipped</span>
+                <RowActions :label="script.path">
+                  <RouterLink
+                    :to="{
+                      path: '/files',
+                      query: { path: script.path.slice(0, script.path.lastIndexOf('/')) },
+                    }"
+                    >Open containing folder</RouterLink
+                  >
+                  <a :href="downloadUrl(script.path)" download>Download</a>
+                </RowActions>
               </td>
             </tr>
           </tbody>
@@ -154,34 +167,26 @@ function anacronPeriod(period: string): string {
 </template>
 
 <style scoped>
-.cron {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
 .toolbar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+  justify-content: space-between;
 }
-
-h2,
-h3 {
-  margin: 0;
+section h3 {
+  margin: 16px 0 10px;
 }
-
-h3 {
-  margin-bottom: 8px;
+td:first-child {
+  width: 15%;
 }
-
-h3[title] {
-  cursor: help;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-  width: fit-content;
+td.script {
+  width: 75%;
 }
-
+td:nth-child(2):not(.script) {
+  width: 14%;
+  color: var(--secondary-text-color);
+}
+td:not(:last-child),
+td.command {
+  font-family: var(--monospace-font);
+}
 /* Same look as ErrorMessage, in the info color */
 .notice {
   padding: 8px 12px;
@@ -190,7 +195,7 @@ h3[title] {
 }
 
 .command {
-  width: 100%;
+  width: 38%;
   word-break: break-all;
 }
 

@@ -1,61 +1,49 @@
 <script setup lang="ts">
-import { type MemoryStats } from '@/api/system-stats'
-import LoaderBlock from './LoaderBlock.vue'
+import type { MemoryStats } from '@/api/system-stats'
 import ProgressBar from './ProgressBar.vue'
-import { formatBytes } from '@/utils/string.ts'
-import { computed } from 'vue'
-
-const props = defineProps<{
-  stats: MemoryStats | undefined
-}>()
-
-const swapUsed = computed(() => {
-  if (!props.stats) return 0
-  return props.stats.swapTotal - props.stats.swapFree
-})
-
-const swapUsedPercent = computed(() => {
-  if (!props.stats) return 0
-  return (swapUsed.value / props.stats.swapTotal) * 100
-})
+import { formatBytes } from '@/utils/string'
+defineProps<{ stats: MemoryStats | undefined }>()
 </script>
-
 <template>
-  <LoaderBlock v-if="!stats" />
-  <div v-else class="memory-usage-wrapper">
-    <div class="stat">
-      <span>Mem</span>
-      <ProgressBar :value="stats.usedPercent">
-        <template #left>
-          <div class="used">{{ formatBytes(stats.used) }}</div>
-        </template>
-        <template #right>
-          <div class="total">{{ formatBytes(stats.total) }}</div>
-        </template>
-      </ProgressBar>
-    </div>
-    <div class="stat">
-      <span>Swp</span>
-      <ProgressBar :value="swapUsedPercent">
-        <template #left>
-          <div class="used">{{ formatBytes(swapUsed) }}</div>
-        </template>
-        <template #right>
-          <div class="total">{{ formatBytes(stats.swapTotal) }}</div>
-        </template>
-      </ProgressBar>
-    </div>
-  </div>
+  <section>
+    <h4>
+      Memory <span v-if="stats" class="good">{{ stats.usedPercent.toFixed(1) }}%</span>
+    </h4>
+    <template v-if="stats">
+      <div class="muted">
+        <strong>{{ (stats.used / 2 ** 30).toFixed(2) }}</strong> /
+        {{ +(stats.total / 2 ** 30).toFixed(1) }} GiB
+      </div>
+      <ProgressBar class="good" :value="stats.usedPercent" />
+      <footer class="muted">
+        Swap
+        <span class="mono"
+          >{{ formatBytes(stats.swapTotal - stats.swapFree) }} /
+          {{ formatBytes(stats.swapTotal) }}</span
+        >
+      </footer>
+    </template>
+  </section>
 </template>
-
 <style scoped>
-.memory-usage-wrapper {
-  width: 100%;
-  height: 100%;
+span {
+  float: right;
+  font-size: 12px;
 }
-
-.stat {
-  width: 100%;
-  height: 100%;
+strong {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-color);
+  margin-right: 6px;
+}
+.track {
+  height: 8px;
+  margin: 5px 0 16px;
+}
+.muted {
+  margin-top: 4px;
+}
+.mono {
+  color: var(--text-color);
 }
 </style>

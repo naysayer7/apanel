@@ -1,160 +1,282 @@
-/*
- * Colors are defined once for both themes with light-dark(), which picks the variant by
- * color-scheme: the browser's preference by default, or the theme chosen in the settings,
- * which sets data-theme on <html> (see utils/theme.ts).
- */
+@import '@fontsource-variable/inter/index.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
 :root {
   color-scheme: light dark;
-
-  --bg-color: light-dark(#ffffff, #1e1e1e);
-  /* Raised surfaces: side panel, cards, secondary buttons, hovered rows */
-  --lighter-bg-color: light-dark(#f6f8fa, #2e2e2e);
-  /* Hovered items on a raised surface */
-  --hover-bg-color: light-dark(#e9edf1, #3a3a3a);
-  --text-color: light-dark(#1f2328, #ffffff);
-  --secondary-text-color: light-dark(#59636e, #a0a0a0);
-  /* Text on filled accent backgrounds (primary and danger buttons) */
-  --on-accent-color: #ffffff;
-  --primary-color: #1c74d2;
-  /* Accent as text (links, active items): readable at 4.5:1 on every surface of its theme */
-  --accent-text-color: light-dark(#0b5cad, #58a6ff);
-  --primary-color-hover: #0056b3;
-  --secondary-color: #6c757d;
-  --success-color: light-dark(#1a7f37, #28a745);
-  --danger-color: light-dark(#cf222e, #dc3545);
-  --danger-color-hover: light-dark(#a40e26, #b02a37);
-  /* Also used for text: the bright yellow of the dark theme is unreadable on white */
-  --warning-color: light-dark(#9a6700, #ffc107);
-  --info-color: light-dark(#0e7c8f, #17a2b8);
-
-  --border-radius: 4px;
+  --canvas: light-dark(#f4f6f9, #10151e);
+  --bg-color: light-dark(#fff, #171d27);
+  --lighter-bg-color: light-dark(#f7f9fc, #202936);
+  --stripe: light-dark(#fcfdff, #151b25);
+  --hover-bg-color: light-dark(#e9f1ff, #203653);
+  --text-color: light-dark(#172339, #edf2fa);
+  --secondary-text-color: light-dark(#5c6b80, #a1aec1);
+  --on-accent-color: white;
+  --primary-color: #205fe4;
+  --accent-text-color: light-dark(#205fe4, #79afff);
+  --primary-color-hover: #164cc0;
+  --secondary-color: var(--secondary-text-color);
+  --success-color: light-dark(#058366, #49d5ab);
+  --danger-color: light-dark(#c33f4c, #ff8383);
+  --danger-color-hover: #a32637;
+  --warning-color: light-dark(#d86427, #ffa461);
+  --info-color: var(--accent-text-color);
+  --border-radius: 2px;
   --border-size: 1px;
-  --border-color: light-dark(#d0d7de, #444444);
-
-  --border: var(--border-size) solid var(--border-color);
-
-  --panel-width: 220px;
-
+  --border-color: light-dark(#dde3ec, #303b4c);
+  --border: 1px solid var(--border-color);
+  --control-border: light-dark(#c6d0df, #364357);
+  --control: 1px solid var(--control-border);
+  --exposed-marker: #ffd118;
+  --exposed-border: #f7d230;
+  --exposed-text: light-dark(#433f1a, #ffe47b);
+  --panel-width: 168px;
   --transition-duration: 0.2s;
-
-  /* Chart series, validated for CVD separation and contrast against --bg-color of each theme */
-  --series-rx-color: light-dark(#2a78d6, #3987e5);
-  --series-tx-color: light-dark(#eb6834, #d95926);
-
-  --monospace-font: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+  --series-rx-color: light-dark(#246fdc, #79afff);
+  --series-tx-color: var(--warning-color);
+  --monospace-font: 'JetBrains Mono Variable', monospace;
+  accent-color: var(--primary-color);
 }
-
-:root[data-theme="light"] {
+:root[data-theme='light'] {
   color-scheme: light;
 }
-
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   color-scheme: dark;
 }
-
-body {
-  font-family: "SF Pro", "Segoe UI", "Inter", "Roboto", "Helvetica", "Arial", sans-serif;
-
-  background-color: var(--bg-color);
-  color: var(--text-color);
-}
-
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
-
+body {
+  background: var(--canvas);
+  color: var(--text-color);
+  font:
+    12px/1.4 'Inter Variable',
+    sans-serif;
+}
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 600;
+}
+h1,
+h2 {
+  font-size: 18px;
+}
+h3 {
+  font-size: 15px;
+}
+h4 {
+  font-size: 13px;
+}
 a {
   color: var(--accent-text-color);
-}
-
-a:hover {
   text-decoration: none;
 }
-
-#app {
-  max-width: 1920px;
-  margin: 0 auto;
+a:hover {
+  text-decoration: underline;
 }
-
-button {
-  background-color: var(--primary-color);
-  color: var(--on-accent-color);
-  border: none;
+input::placeholder {
+  opacity: 1;
+}
+.muted,
+input::placeholder {
+  color: var(--secondary-text-color);
+}
+.mono,
+code,
+pre {
+  font-family: var(--monospace-font);
+}
+button,
+select,
+input:not([type='checkbox'], [type='radio'], [type='file']) {
   border-radius: var(--border-radius);
-  padding: 0.25em .75em;
+  border: var(--control);
+  background: var(--bg-color);
+  color: inherit;
+  height: 28px;
+  padding: 0 10px;
+  font: inherit;
+}
+input:not([type='checkbox'], [type='radio'], [type='file']):focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--accent-text-color);
+}
+input[type='checkbox'] {
+  appearance: none;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: var(--control);
+  border-radius: var(--border-radius);
+  background: var(--bg-color) center / 12px 12px no-repeat;
+  vertical-align: middle;
+  margin-right: 3px;
   cursor: pointer;
-  transition: background-color calc(var(--transition-duration) / 2) ease;
 }
-
-button:hover:not(:disabled) {
-  background-color: var(--primary-color-hover);
+input[type='checkbox']:enabled:hover {
+  border-color: var(--accent-text-color);
 }
-
-button:disabled {
-  opacity: 0.5;
+input[type='checkbox']:is(:checked, :indeterminate) {
+  background-color: var(--primary-color);
+  border-color: transparent;
+}
+input[type='checkbox']:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect x='24' y='40' width='208' height='176' rx='16' fill='white' opacity='.2'/%3E%3Cpath d='M64 136l40 40 96-96' stroke='white' stroke-width='16' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E");
+}
+input[type='checkbox']:indeterminate {
+  background-image: linear-gradient(var(--on-accent-color), var(--on-accent-color));
+  background-size: 8px 2px;
+}
+input[type='checkbox']:focus-visible {
+  outline-offset: 2px;
+}
+input[type='checkbox']:disabled {
+  opacity: 0.55;
   cursor: not-allowed;
 }
-
+@media (forced-colors: active) {
+  input[type='checkbox'] {
+    appearance: auto;
+  }
+}
+button,
+select {
+  cursor: pointer;
+}
+button {
+  color: var(--on-accent-color);
+  background: var(--primary-color);
+  border-color: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 500;
+  padding: 0 14px;
+}
+button:hover:enabled {
+  background-color: var(--primary-color-hover);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 button.secondary {
-  background-color: var(--lighter-bg-color);
   color: var(--text-color);
-  border: var(--border);
+  background: var(--bg-color);
+  border: var(--control);
 }
-
-button.secondary:hover:not(:disabled) {
-  background-color: var(--hover-bg-color);
+button.secondary:hover:enabled {
+  background: var(--hover-bg-color);
 }
-
 button.danger {
-  background-color: var(--danger-color);
+  background: #c33f4c;
 }
-
-button.danger:hover:not(:disabled) {
-  background-color: var(--danger-color-hover);
+button.danger:hover:enabled {
+  background: var(--danger-color-hover);
 }
-
+:focus-visible {
+  outline: 1px solid var(--accent-text-color);
+  outline-offset: 0;
+}
+.toolbar,
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.toolbar {
+  margin-bottom: 10px;
+  min-height: 28px;
+}
+.toolbar label {
+  white-space: nowrap;
+}
+.toolbar button.secondary svg {
+  color: var(--secondary-text-color);
+}
 table.data-table {
   width: 100%;
   border-collapse: collapse;
+  background: var(--bg-color);
+  border: var(--border);
 }
-
-.data-table th,
-.data-table td {
-  padding: 6px 8px;
+:where(.data-table) :is(th, td) {
+  height: 32px;
+  padding: 3px 11px;
   text-align: left;
   border-bottom: var(--border);
   vertical-align: middle;
 }
-
-.data-table th {
+:where(.data-table) th {
+  height: 30px;
+  font-weight: 600;
   color: var(--secondary-text-color);
-  font-weight: normal;
+  background: var(--lighter-bg-color);
+  font-size: 11px;
   white-space: nowrap;
 }
-
-/* Headers with an explanation in a tooltip */
 .data-table th[title] {
   cursor: help;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
 }
-
-.data-table tbody tr:hover {
-  background-color: var(--lighter-bg-color);
+:where(.data-table tbody) tr:nth-child(even) {
+  background: var(--stripe);
 }
-
-.data-table .actions {
+.data-table tbody tr:is(:hover, .selected, :has(:popover-open)) {
+  background: var(--hover-bg-color);
+}
+.data-table .actions,
+.row-buttons {
   display: flex;
-  gap: 4px;
   justify-content: flex-end;
+  gap: 4px;
 }
-
-.data-table .mono {
-  font-family: var(--monospace-font);
+.row-buttons :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 7px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-color);
+  background: var(--bg-color);
+  border: var(--control);
+  border-radius: var(--border-radius);
+  text-decoration: none;
 }
-
-.data-table .muted {
-  color: var(--secondary-text-color);
+.row-buttons button.danger {
+  color: var(--danger-color);
+}
+.row-buttons :is(button:enabled, a):hover {
+  border-color: var(--control-border);
+  background: var(--hover-bg-color);
+}
+.data-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.dot::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+  vertical-align: middle;
+  margin-right: 7px;
+}
+.good,
+.online::before {
+  color: var(--success-color);
+}
+@media (max-width: 850px) {
+  :root {
+    --panel-width: 50px;
+  }
 }

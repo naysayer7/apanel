@@ -1,96 +1,110 @@
-<script lang="ts" setup>
-import { useRoute } from 'vue-router'
-
-const route = useRoute()
-
+<script setup lang="ts">
+import {
+  PhPulse,
+  PhFolderOpen,
+  PhNetwork,
+  PhThermometerSimple,
+  PhHardDrives,
+  PhClockCountdown,
+  PhCube,
+  PhGear,
+} from '@phosphor-icons/vue'
+import BrandLogo from '../BrandLogo.vue'
 const items = [
-  { name: 'Processes', path: '/processes' },
-  { name: 'Files', path: '/files' },
-  { name: 'Network', path: '/network' },
-  { name: 'Sensors', path: '/sensors' },
-  { name: 'Services', path: '/systemd' },
-  { name: 'Cron', path: '/cron' },
-  { name: 'Docker', path: '/docker' },
-  { name: 'Settings', path: '/settings' },
-]
-
-function isActive(path: string) {
-  return route.path.startsWith(path)
-}
+  ['Processes', 'processes', PhPulse, '#078953', '#48d99c'],
+  ['Files', 'files', PhFolderOpen, '#0786cf', '#5bc5ff'],
+  ['Network', 'network', PhNetwork, '#8441d8', '#b493ff'],
+  ['Sensors', 'sensors', PhThermometerSimple, '#d96b08', '#ffab50'],
+  ['Services', 'systemd', PhHardDrives, '#505adc', '#8d9eff'],
+  ['Cron', 'cron', PhClockCountdown, '#dc4a48', '#ff807c'],
+  ['Docker', 'docker', PhCube, '#0871db', '#51abff'],
+  ['Settings', 'settings', PhGear, '#536071', '#b1bccd'],
+] as const
 </script>
-
 <template>
-  <div class="panel">
-    <div class="logo">apanel</div>
+  <aside>
+    <BrandLogo class="logo" />
     <nav>
       <RouterLink
-        v-for="item in items"
-        :key="item.path"
-        :to="item.path"
-        :class="['item', { active: isActive(item.path) }]"
-        :aria-current="isActive(item.path) ? 'page' : undefined"
+        v-for="[name, path, icon, light, dark] in items"
+        :key="path"
+        :to="'/' + path"
+        :title="name"
+        :aria-label="name"
+        :class="{ active: $route.path.split('/')[1] === path }"
+        :style="{ '--tint': 'light-dark(' + light + ',' + dark + ')' }"
       >
-        {{ item.name }}
+        <component :is="icon" weight="duotone" :size="20" /><span>{{ name }}</span>
       </RouterLink>
     </nav>
-  </div>
+  </aside>
 </template>
-
 <style scoped>
-.panel {
-  background-color: var(--lighter-bg-color);
+aside {
   width: var(--panel-width);
-  flex-shrink: 0;
-  position: sticky;
-  left: 0;
-  top: 0;
-
-  height: 100vh;
-
+  height: 100dvh;
+  background: var(--bg-color);
   border-right: var(--border);
-  overflow-y: auto;
-}
-
-.logo {
-  height: 56px;
-  padding: 0 20px;
-
-  display: flex;
-  align-items: center;
-
-  font-size: 22px;
-  font-weight: bold;
-  letter-spacing: 0.02em;
-
-  border-bottom: var(--border);
-}
-
-nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 8px;
+  overflow: auto;
+  flex: none;
 }
-
-.item {
-  display: block;
-  padding: 8px 12px;
-  border-radius: var(--border-radius);
-
-  color: var(--text-color);
+.logo {
+  padding: 0 14px;
+  min-height: 50px;
+  border-bottom: var(--border);
+}
+nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 6px 8px;
+}
+a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  height: 32px;
+  flex: none;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 2px;
+}
+a:last-child {
+  margin-top: auto;
+  position: relative;
+}
+a:last-child::before {
+  content: '';
+  position: absolute;
+  inset: -9px -6px auto;
+  border-top: var(--border);
+}
+a:hover,
+.active {
+  background: light-dark(
+    color-mix(in srgb, var(--tint) 11%, transparent),
+    color-mix(in srgb, var(--tint) 16%, transparent)
+  );
   text-decoration: none;
-
-  transition: background-color calc(var(--transition-duration) / 2) ease;
 }
-
-.item:hover {
-  background-color: var(--hover-bg-color);
+svg {
+  color: var(--tint);
 }
-
-.item.active {
-  /* A tint of the accent works on both themes' backgrounds */
-  background-color: color-mix(in srgb, var(--primary-color) 18%, transparent);
-  color: var(--accent-text-color);
+.active {
+  color: light-dark(color-mix(in srgb, var(--tint) 75%, black), var(--tint));
   font-weight: 600;
+}
+@media (max-width: 850px) {
+  aside :deep(span) {
+    display: none;
+  }
+  .logo {
+    padding: 0 11px;
+  }
 }
 </style>

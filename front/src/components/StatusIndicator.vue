@@ -1,6 +1,6 @@
 <script setup lang="ts">
 defineProps<{
-  state: 'green' | 'red' | 'yellow' | 'blue' | 'gray',
+  state: 'green' | 'red' | 'yellow' | 'blue' | 'gray'
   tooltip?: string
 }>()
 </script>
@@ -11,15 +11,16 @@ defineProps<{
 
 <style scoped>
 span {
-  --size: 12px;
+  --size: 6px;
 
-  display: block;
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 7px;
   width: var(--size);
   min-width: var(--size);
   height: var(--size);
   min-height: var(--size);
   border-radius: 50%;
-  border: var(--border);
 
   background-color: var(--danger-color);
 

@@ -5,7 +5,6 @@ import SocketsTable from '@/components/network/SocketsTable.vue'
 
 <template>
   <div class="network">
-    <h2>Network</h2>
     <InterfacesTable />
     <SocketsTable />
   </div>
@@ -15,7 +14,7 @@ import SocketsTable from '@/components/network/SocketsTable.vue'
 .network {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 
 h2 {

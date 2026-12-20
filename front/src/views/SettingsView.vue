@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PhArrowsClockwise, PhCheck } from '@phosphor-icons/vue'
 import { onMounted, ref } from 'vue'
 import { applyUpdate, getUpdateStatus, setAutoUpdate, type UpdateStatus } from '@/api/update'
 import { useAction } from '@/utils/hooks'
@@ -66,8 +67,6 @@ async function toggleAutoUpdate(event: Event) {
 
 <template>
   <div class="settings">
-    <h2>Settings</h2>
-
     <section>
       <h3>Appearance</h3>
       <div class="theme-row">
@@ -85,18 +84,28 @@ async function toggleAutoUpdate(event: Event) {
               :checked="theme === option.value"
               @change="setTheme(option.value)"
             />
-            {{ option.label }}
+            <div class="preview" :class="option.value"><i /><b /></div>
+            <div class="caption">
+              {{ option.label
+              }}<PhCheck v-if="theme === option.value" weight="duotone" :size="14" />
+            </div>
           </label>
         </div>
       </div>
       <div class="muted">
-        System follows the light or dark setting of your browser or desktop. The choice is saved in
-        this browser.
+        System follows your desktop theme. Your choice is saved in this browser.
       </div>
     </section>
 
     <section>
-      <h3>Updates</h3>
+      <h3>
+        Updates
+        <span
+          v-if="status?.latest && !status.updateAvailable && !status.checkError"
+          class="dot good"
+          >Up to date</span
+        >
+      </h3>
       <ErrorMessage :error="error" @dismiss="error = undefined" />
 
       <div v-if="restarting" class="notice">Installed, waiting for the panel to restart...</div>
@@ -127,8 +136,22 @@ async function toggleAutoUpdate(event: Event) {
         </dl>
 
         <div class="buttons">
+          <label
+            class="auto"
+            :title="
+              status.cannotUpdate || 'Checked every 6 hours, the panel restarts after updating'
+            "
+          >
+            <input
+              type="checkbox"
+              :checked="status.autoUpdate"
+              :disabled="pending || !!status.cannotUpdate"
+              @change="toggleAutoUpdate"
+            />
+            Automatically install updates
+          </label>
           <button class="secondary" :disabled="pending || restarting" @click="load(true)">
-            Check now
+            <PhArrowsClockwise :size="16" weight="duotone" />Check for updates
           </button>
           <button
             v-if="status.updateAvailable && status.latest"
@@ -138,20 +161,8 @@ async function toggleAutoUpdate(event: Event) {
           >
             Update to {{ status.latest.version }}
           </button>
-          <span v-else-if="status.latest" class="muted">Up to date</span>
         </div>
         <div v-if="status.cannotUpdate" class="muted">{{ status.cannotUpdate }}</div>
-
-        <label class="auto" :title="status.cannotUpdate">
-          <input
-            type="checkbox"
-            :checked="status.autoUpdate"
-            :disabled="pending || !!status.cannotUpdate"
-            @change="toggleAutoUpdate"
-          />
-          Install updates automatically
-          <span class="muted">(checked every 6 hours, the panel restarts after updating)</span>
-        </label>
 
         <details v-if="status.latest?.notes && status.updateAvailable" open>
           <summary>What's new in {{ status.latest.version }}</summary>
@@ -164,99 +175,135 @@ async function toggleAutoUpdate(event: Event) {
 </template>
 
 <style scoped>
-.theme-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.segmented {
-  display: inline-flex;
-  border: var(--border);
-  border-radius: var(--border-radius);
-  overflow: hidden;
-}
-
-.segmented label {
-  padding: 4px 14px;
-  cursor: pointer;
-  user-select: none;
-}
-
-.segmented label + label {
-  border-left: var(--border);
-}
-
-.segmented label:hover {
-  background-color: var(--hover-bg-color);
-}
-
-.segmented label.checked {
-  background-color: var(--primary-color);
-  color: var(--on-accent-color);
-}
-
-/* Hidden but focusable, the label shows the state */
-.segmented input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.segmented label:has(input:focus-visible) {
-  outline: 2px solid var(--accent-text-color);
-  outline-offset: -2px;
-}
-
 .settings {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 800px;
+  max-width: 720px;
 }
-
-h2,
-h3 {
-  margin: 0;
-}
-
 section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  padding: 11px 11px 16px;
+  border: var(--border);
+  border-radius: 2px;
+  background: var(--bg-color);
+  margin-bottom: 10px;
 }
-
+h3 {
+  margin-bottom: 14px;
+}
+h3 span {
+  float: right;
+  font-size: 12px;
+  font-weight: 400;
+  margin-right: 18px;
+}
+.theme-row,
 .versions {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 6px 24px;
-  margin: 0;
+  grid-template-columns: 142px 1fr;
 }
-
+#theme-label {
+  padding-top: 6px;
+}
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-right: 12px;
+}
+.segmented label {
+  border: var(--control);
+  border-radius: 2px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.segmented label:focus-within {
+  outline: 2px solid var(--accent-text-color);
+}
+input[type='radio'] {
+  position: absolute;
+  opacity: 0;
+}
+.preview {
+  display: grid;
+  grid-template-columns: 22% 1fr;
+  padding: 7px;
+  gap: 4px;
+  height: 72px;
+  background: var(--canvas);
+}
+.preview.light {
+  color-scheme: light;
+}
+.preview.dark {
+  color-scheme: dark;
+}
+.preview i,
+.preview b {
+  background: light-dark(var(--bg-color), var(--lighter-bg-color));
+  padding: 6px;
+}
+.preview i:before,
+.preview b:before {
+  content: '';
+  display: block;
+  height: 5px;
+  background: var(--primary-color);
+}
+.preview b:before {
+  height: 3px;
+  margin-top: 18px;
+  background: light-dark(var(--border-color), var(--control-border));
+  box-shadow:
+    0 10px light-dark(var(--border-color), var(--control-border)),
+    0 20px light-dark(var(--border-color), var(--control-border));
+}
+.caption {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 9px;
+  font-weight: 500;
+}
+.segmented label.checked {
+  border-color: var(--accent-text-color);
+  color: var(--accent-text-color);
+  background: var(--hover-bg-color);
+}
+.theme-row + .muted {
+  margin: 18px 0 0 142px;
+}
+.versions {
+  row-gap: 13px;
+  margin: 20px 0;
+}
 dt {
   color: var(--secondary-text-color);
 }
-
 dd {
   margin: 0;
 }
-
-.mono {
-  font-family: var(--monospace-font);
-}
-
 .buttons {
+  border-top: var(--border);
+  padding: 24px 0 12px;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
-
 .auto {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  margin-right: auto;
 }
-
+@media (max-width: 750px) {
+  .theme-row {
+    display: block;
+  }
+  .segmented {
+    margin: 8px 0;
+  }
+  .theme-row + .muted {
+    margin-left: 0;
+  }
+  .preview {
+    height: 52px;
+  }
+}
 /* Same look as ErrorMessage, in the info color */
 .notice {
   padding: 8px 12px;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProgressBar from '@/components/ProgressBar.vue'
 import { computed, ref } from 'vue'
 import { getSensors, type Sensor, type SensorChip, type SensorType } from '@/api/sensors'
 import type { ApiErrorResponse } from '@/api/client'
@@ -126,27 +127,37 @@ function status(s: Sensor): { label: string; level: 'warning' | 'danger' } | und
   if (s.alarm) return { label: 'Alarm', level: 'warning' }
   return undefined
 }
+function scale(s: Sensor) {
+  if (s.critical && s.critical > 0) return s.critical
+  if (s.max && s.max > 0) return s.max
+  return s.type === 'temperature' || s.type === 'humidity'
+    ? 100
+    : s.type === 'fan'
+      ? 2400
+      : undefined
+}
 </script>
 
 <template>
   <div class="sensors">
     <div class="toolbar">
-      <h2>Sensors</h2>
+      <h3>Hardware monitoring</h3>
       <label class="filter">
         <input v-model="hideZero" type="checkbox" />
-        Hide zero readings
-        <span class="muted">(idle ports, stopped fans, unused inputs)</span>
-      </label>
+        Hide zero readings </label
+      ><span v-if="chips && !error" class="dot online muted">Updated just now</span>
     </div>
 
     <ErrorMessage :error="error" @dismiss="error = undefined" />
 
     <div v-if="chips" class="grid">
       <section v-for="chip in visibleChips" :key="chip.name + chip.device" class="chip">
-        <h3>{{ chipName(chip) }}</h3>
-        <div class="muted small">
-          {{ [chip.batteryStatus, chip.name, chip.device].filter(Boolean).join(' · ') }}
-        </div>
+        <header>
+          <h3>{{ chipName(chip) }}</h3>
+          <div class="muted small mono">
+            {{ [chip.batteryStatus, chip.name, chip.device].filter(Boolean).join(' · ') }}
+          </div>
+        </header>
         <table class="data-table">
           <tbody>
             <tr v-for="s in chip.sensors" :key="s.id">
@@ -154,8 +165,23 @@ function status(s: Sensor): { label: string; level: 'warning' | 'danger' } | und
                 <div>{{ s.label || TYPE_LABELS[s.type] }}</div>
                 <div v-if="limits(s)" class="muted small">{{ limits(s) }}</div>
               </td>
+              <td class="gauge">
+                <ProgressBar
+                  v-if="scale(s)"
+                  :title="'Scale: ' + format(s.type, scale(s)!)"
+                  :value="(100 * Math.abs(s.value)) / scale(s)!"
+                  :class="
+                    status(s)?.level ||
+                    (s.type === 'fan'
+                      ? 'good'
+                      : s.type === 'temperature' && s.value >= 60
+                        ? 'warning'
+                        : 'normal')
+                  "
+                />
+              </td>
               <td class="value mono" :title="flowHint(chip, s)">{{ formatValue(chip, s) }}</td>
-              <td class="status">
+              <td v-if="status(s)" class="status">
                 <span v-if="status(s)" :class="['badge', status(s)!.level]">
                   {{ status(s)!.label }}
                 </span>
@@ -174,53 +200,56 @@ function status(s: Sensor): { label: string; level: 'warning' | 'danger' } | und
 </template>
 
 <style scoped>
-.sensors {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-h2,
-h3 {
-  margin: 0;
-}
-
 .filter {
   margin-left: auto;
 }
-
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
-
+@media (max-width: 980px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
 .chip {
-  padding: 12px;
+  background: var(--bg-color);
   border: var(--border);
-  border-radius: var(--border-radius);
-  background-color: var(--lighter-bg-color);
+  border-radius: 2px;
 }
-
-.chip .data-table {
-  margin-top: 8px;
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px;
+  border-bottom: var(--border);
 }
-
-.chip .data-table tbody tr:hover {
-  background-color: transparent;
+.chip table,
+.chip td {
+  border: none;
 }
-
-.chip .data-table tr:last-child td {
-  border-bottom: none;
+.chip td {
+  height: 39px;
 }
-
+.chip tbody tr:nth-child(even) {
+  background: transparent;
+}
+.gauge {
+  width: 47%;
+}
+.value {
+  width: 110px;
+}
+.warning {
+  color: var(--warning-color);
+}
+.danger {
+  color: var(--danger-color);
+}
+.normal {
+  color: var(--accent-text-color);
+}
 .value {
   text-align: right;
   white-space: nowrap;

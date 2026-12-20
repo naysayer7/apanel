@@ -1,4 +1,14 @@
 <script setup lang="ts">
+import {
+  PhFolder,
+  PhFolderOpen,
+  PhFile,
+  PhFileCode,
+  PhFileText,
+  PhFileImage,
+  PhUploadSimple,
+} from '@phosphor-icons/vue'
+import { PhArrowsClockwise } from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -336,23 +346,31 @@ const permissionsHint =
 <template>
   <div class="files">
     <div class="toolbar">
-      <h2>Files</h2>
       <form class="path" @submit.prevent="openInput">
-        <input v-model="pathInput" type="text" spellcheck="false" aria-label="Path" />
+        <PhFolderOpen weight="duotone" :size="17" /><input
+          v-model="pathInput"
+          type="text"
+          spellcheck="false"
+          aria-label="Path"
+        />
       </form>
       <button class="secondary" :disabled="!listing?.parent" @click="open(listing!.parent!)">
         Up
       </button>
-      <button class="secondary" :disabled="loading" @click="load">Refresh</button>
+      <button class="secondary" :disabled="loading" @click="load">
+        <PhArrowsClockwise weight="duotone" :size="15" />Refresh
+      </button>
       <button
         class="secondary"
         :disabled="!listing || measuring.has('')"
         title="Disk usage of every folder here, like du -x -d 1"
         @click="measure()"
       >
-        Calculate sizes
+        Disk usage
       </button>
-      <button :disabled="!listing || !!upload" @click="fileInput?.click()">Upload</button>
+      <button :disabled="!listing || !!upload" @click="fileInput?.click()">
+        <PhUploadSimple weight="duotone" :size="16" />Upload
+      </button>
       <button
         v-if="selectedEntries.length"
         class="danger"
@@ -378,13 +396,16 @@ const permissionsHint =
       </span>
       <label class="hidden-toggle" title="Small previews of images. They download the full images">
         <input v-model="showThumbnails" type="checkbox" />
-        Thumbnails
+        Image previews
       </label>
       <label>
         <input v-model="showHidden" type="checkbox" />
         Show hidden
         <span v-if="hiddenCount && !showHidden" class="muted">({{ hiddenCount }})</span>
       </label>
+      <span class="muted count"
+        >{{ entries.length }} items · {{ selectedEntries.length }} selected</span
+      >
     </nav>
 
     <ErrorMessage :error="error" @dismiss="error = undefined" />
@@ -428,7 +449,7 @@ const permissionsHint =
             <th class="sortable" @click="sortBy('modified')">
               Modified <span class="arrow">{{ sortArrow('modified') }}</span>
             </th>
-            <th></th>
+            <th class="num">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -442,6 +463,23 @@ const permissionsHint =
               />
             </td>
             <td class="name">
+              <component
+                v-if="!isImage(e) || !showThumbnails"
+                :is="
+                  isDir(e)
+                    ? PhFolder
+                    : isImage(e)
+                      ? PhFileImage
+                      : /\.(js|ts|json|yaml|html|sh|py|go|vue|css)$|^Dockerfile$/i.test(e.name)
+                        ? PhFileCode
+                        : /\.(md|txt|log)$/i.test(e.name)
+                          ? PhFileText
+                          : PhFile
+                "
+                weight="duotone"
+                :size="17"
+                :class="{ folder: isDir(e) }"
+              />
               <a
                 v-if="isDir(e)"
                 href="#"
@@ -487,16 +525,15 @@ const permissionsHint =
               <template v-else-if="!isDir(e)">{{ formatBytes(e.size) }}</template>
             </td>
             <td class="mono" :title="e.mode">{{ e.permissions }}</td>
-            <td>
+            <td class="mono">
               {{ e.user }}<span class="muted">:{{ e.group }}</span>
             </td>
-            <td class="muted nowrap" :title="formatDate(e.modified)">
-              {{ formatRelativeTime(e.modified) }}
+            <td class="muted nowrap" :title="formatRelativeTime(e.modified)">
+              {{ formatDate(e.modified) }}
             </td>
             <td>
-              <div class="actions">
+              <div v-if="canDownload(e)" class="row-buttons" role="group" :aria-label="e.name">
                 <a
-                  v-if="canDownload(e)"
                   :href="downloadUrl(joinPath(listing.path, e.name))"
                   :title="isDir(e) ? 'Download as .tar.gz, may be large' : 'Download'"
                   download
@@ -533,36 +570,53 @@ const permissionsHint =
 }
 
 .toolbar {
-  display: flex;
-  align-items: center;
   gap: 8px;
+  margin: 0;
 }
-
-h2 {
-  margin: 0 8px 0 0;
-}
-
 .path {
   flex: 1;
+  position: relative;
+  min-width: 160px;
 }
-
-.path input {
+.path svg {
+  position: absolute;
+  top: 5px;
+  left: 9px;
+  color: var(--accent-text-color);
+}
+.path input[type='text'] {
   width: 100%;
   font-family: var(--monospace-font);
-  background-color: var(--lighter-bg-color);
-  color: var(--text-color);
-  border: var(--border);
-  border-radius: var(--border-radius);
-  padding: 4px 8px;
+  padding-left: 34px;
 }
-
 .crumbs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+  min-height: 20px;
 }
-
+.count {
+  margin-left: auto;
+}
+.name svg {
+  vertical-align: middle;
+  margin-right: 8px;
+  color: var(--secondary-text-color);
+}
+.name .folder {
+  color: var(--accent-text-color);
+}
+.name a {
+  color: inherit;
+  font-weight: 500;
+}
+.check {
+  padding-right: 0;
+}
+td {
+  height: 34px;
+}
 .thumb {
   width: 32px;
   height: 32px;
@@ -574,7 +628,7 @@ h2 {
 }
 
 .hidden-toggle {
-  margin-left: auto;
+  margin-left: 12px;
 }
 
 .upload {
@@ -600,12 +654,12 @@ h2 {
 }
 
 .drop-zone {
-  border: 2px dashed transparent;
+  outline: 2px dashed transparent;
   border-radius: var(--border-radius);
 }
 
 .drop-zone.dragging {
-  border-color: var(--primary-color);
+  outline-color: var(--primary-color);
 }
 
 .drop-hint {
@@ -622,10 +676,6 @@ h2 {
   width: 1%;
 }
 
-.data-table tbody tr.selected {
-  background-color: var(--lighter-bg-color);
-}
-
 .sortable {
   cursor: pointer;
   user-select: none;
@@ -639,10 +689,6 @@ h2 {
 
 .name {
   word-break: break-all;
-}
-
-.dir {
-  font-weight: bold;
 }
 
 .broken {
@@ -664,8 +710,8 @@ h2 {
 }
 
 .calculate {
-  font-family: inherit;
-  font-size: 0.85em;
+  font-family: 'Inter Variable', sans-serif;
+  color: var(--secondary-text-color);
 }
 
 .total {

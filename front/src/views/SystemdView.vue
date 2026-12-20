@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SearchField from '@/components/SearchField.vue'
+import { PhArrowsClockwise } from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -124,7 +126,6 @@ async function act(s: Service, action: ServiceAction) {
 <template>
   <div class="systemd">
     <div class="toolbar">
-      <h2>Services</h2>
       <div class="segmented" role="radiogroup" aria-label="Service manager">
         <button
           v-for="option in ['system', 'user'] as const"
@@ -149,23 +150,24 @@ async function act(s: Service, action: ServiceAction) {
           >
         </template>
       </span>
-      <div class="filters">
-        <button
-          class="secondary"
-          :disabled="!startup"
-          title="States refresh every 5 seconds. Startup states are read again on Refresh"
-          @click="refresh"
-        >
-          Refresh
-        </button>
-        <input v-model="search" type="search" placeholder="Name or description..." />
-        <select v-model="stateFilter" aria-label="State">
-          <option value="all">All states</option>
-          <option value="active">Running</option>
-          <option value="failed">Failed</option>
-          <option value="inactive">Inactive</option>
-        </select>
-      </div>
+
+      <button
+        class="secondary"
+        :disabled="!startup"
+        title="States refresh every 5 seconds. Startup states are read again on Refresh"
+        @click="refresh"
+      >
+        <PhArrowsClockwise weight="duotone" :size="15" />Refresh
+      </button>
+    </div>
+    <div class="toolbar">
+      <SearchField v-model="search" placeholder="Name or description..." />
+      <select v-model="stateFilter" aria-label="State">
+        <option value="all">All states</option>
+        <option value="active">Running</option>
+        <option value="failed">Failed</option>
+        <option value="inactive">Inactive</option>
+      </select>
     </div>
 
     <ErrorMessage :error="loadError" @dismiss="loadError = undefined" />
@@ -174,8 +176,8 @@ async function act(s: Service, action: ServiceAction) {
     <table v-if="services" class="data-table">
       <thead>
         <tr>
-          <th class="narrow"></th>
           <th>Name</th>
+          <th>Description</th>
           <th
             title="active: running or done (oneshot). failed: crashed or exited with an error. inactive: stopped"
           >
@@ -186,32 +188,37 @@ async function act(s: Service, action: ServiceAction) {
           >
             Startup
           </th>
-          <th></th>
+          <th class="num">Actions</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="s in filtered" :key="s.name">
-          <td><StatusIndicator :state="stateIndicator(s.active)" :tooltip="s.active" /></td>
           <td class="name">
             <RouterLink :to="serviceLink(scope, s.name)">{{ s.name }}</RouterLink>
             <span v-if="s.self" class="badge" title="The panel itself runs in this service"
               >panel</span
             >
-            <div v-if="s.description && s.description !== s.name" class="muted small">
-              {{ s.description }}
-            </div>
           </td>
+          <td class="muted">{{ s.description !== s.name ? s.description : '' }}</td>
           <td
-            :class="['nowrap', { failed: s.active === 'failed', muted: s.active === 'inactive' }]"
+            class="nowrap"
+            :class="{
+              good: s.active === 'active',
+              failed: s.active === 'failed',
+              muted: s.active === 'inactive',
+            }"
+            :title="stateLabel(s.active, s.sub)"
           >
-            {{ stateLabel(s.active, s.sub) }}
+            <StatusIndicator :state="stateIndicator(s.active)" />{{
+              s.sub === 'running' ? 'Running' : s.active[0]?.toUpperCase() + s.active.slice(1)
+            }}
           </td>
           <td v-if="!startup" class="muted">...</td>
-          <td v-else :class="['nowrap', { muted: startup[s.name] !== 'enabled' }]">
+          <td v-else :class="['nowrap mono', { muted: startup[s.name] !== 'enabled' }]">
             {{ startup[s.name] || '-' }}
           </td>
           <td>
-            <div class="actions">
+            <div class="row-buttons" role="group" :aria-label="s.name">
               <button v-if="isRunning(s)" :disabled="pending.has(s.name)" @click="act(s, 'stop')">
                 Stop
               </button>
@@ -242,41 +249,15 @@ async function act(s: Service, action: ServiceAction) {
 </template>
 
 <style scoped>
-.systemd {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-h2 {
-  margin: 0;
-}
-
-.filters {
+.toolbar .muted {
   margin-left: auto;
-  display: flex;
-  gap: 8px;
 }
-
-input[type='search'],
-select {
-  background-color: var(--lighter-bg-color);
-  color: var(--text-color);
-  border: var(--border);
-  border-radius: var(--border-radius);
-  padding: 4px 8px;
+.toolbar label {
+  width: 280px;
 }
-
-input[type='search'] {
-  width: 240px;
+.segmented button {
+  min-width: 74px;
 }
-
 .segmented {
   display: inline-flex;
 }
@@ -300,15 +281,14 @@ input[type='search'] {
   color: var(--on-accent-color);
 }
 
-.narrow {
-  width: 24px;
-}
-
 .name {
-  width: 100%;
-  word-break: break-all;
+  width: 24%;
+  overflow-wrap: anywhere;
 }
-
+td:nth-child(2) {
+  width: 38%;
+  overflow-wrap: anywhere;
+}
 .badge {
   margin-left: 8px;
   padding: 0 6px;
