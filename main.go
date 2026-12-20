@@ -17,8 +17,6 @@ import (
 	"os"
 )
 
-const DEFAULT_LISTEN_ADDR = "127.0.0.1:3000"
-
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "set-password" {
 		if len(os.Args) == 3 && (os.Args[2] == "-h" || os.Args[2] == "--help") {
@@ -35,7 +33,7 @@ func main() {
 		os.Exit(connect.Main(os.Args[2:]))
 	}
 
-	address := flag.String("addr", DEFAULT_LISTEN_ADDR, "Address to listen on")
+	address := flag.String("addr", "", "Override the configured listen address (default "+config.DefaultAddress+")")
 	socket := flag.String("socket", "", "Listen on this Unix socket instead of -addr")
 	printVersion := flag.Bool("version", false, "Print the version and exit")
 	session := flag.Bool("session", false, "Session mode: log in with the token of -token-file instead of a password, "+
@@ -74,6 +72,9 @@ func main() {
 	if *socket != "" {
 		ln, err = listenUnix(*socket)
 	} else {
+		if *address == "" {
+			*address = config.Address()
+		}
 		ln, err = net.Listen("tcp4", *address)
 	}
 	if err != nil {

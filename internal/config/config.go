@@ -5,40 +5,54 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"net"
 	"os"
+	"strconv"
 	"sync"
 
 	"golang.org/x/crypto/bcrypt"
 )
 
 const (
-	CONFIG_FILE = "config.json"
+	CONFIG_FILE    = "config.json"
+	DefaultAddress = "127.0.0.1:3000"
 )
 
 type Config struct {
+	Address  string `json:"address"`
 	Password string `json:"password"`
 	// Install new releases automatically, see the updater package
 	AutoUpdate bool `json:"autoUpdate"`
 }
 
-var cfgState Config
+var cfgState = Config{Address: DefaultAddress}
 var mutex sync.Mutex
 
 func readConfig() (Config, error) {
-	var cfg Config
+	cfg := Config{Address: DefaultAddress}
 	data, err := os.ReadFile(CONFIG_FILE)
 	if err != nil {
 		return cfg, err
 	}
-	err = json.Unmarshal(data, &cfg)
-	return cfg, err
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return cfg, err
+	}
+	_, port, err := net.SplitHostPort(cfg.Address)
+	if err != nil {
+		return cfg, errors.New("config address must be in host:port format")
+	}
+	number, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || number == 0 {
+		return cfg, errors.New("config port must be between 1 and 65535")
+	}
+	return cfg, nil
 }
 
 func Parse() error {
 	parsed, err := readConfig()
 	if errors.Is(err, os.ErrNotExist) {
 		password := auth.GeneratePassword()
-		if err := savePassword(Config{}, password); err != nil {
+		if err := savePassword(parsed, password); err != nil {
 			return err
 		}
 		log.Printf("Password: %s", password)
@@ -95,6 +109,12 @@ func savePassword(cfg Config, password string) error {
 	cfgState = cfg
 	auth.SetPassword(hash)
 	return nil
+}
+
+func Address() string {
+	mutex.Lock()
+	defer mutex.Unlock()
+	return cfgState.Address
 }
 
 func AutoUpdate() bool {
