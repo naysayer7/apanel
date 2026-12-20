@@ -11,6 +11,9 @@ func TestUnloadedConfigCannotBeSaved(t *testing.T) {
 	if err := os.WriteFile(CONFIG_FILE, []byte(original), 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err := SetPassword(""); err == nil {
+		t.Fatal("set password in temporary session")
+	}
 	if err := SetAutoUpdate(true); err == nil {
 		t.Fatal("updated unloaded config")
 	}

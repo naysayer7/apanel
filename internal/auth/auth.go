@@ -25,12 +25,19 @@ var (
 )
 
 func Authenticate(password string) string {
-	err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(password))
+	mutex.RLock()
+	hash := passwordHash
+	mutex.RUnlock()
+	err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
 	if err != nil {
 		return ""
 	}
 	mutex.Lock()
 	defer mutex.Unlock()
+	// The password may have changed during the bcrypt comparison.
+	if hash != passwordHash {
+		return ""
+	}
 	return newSession()
 }
 
@@ -84,7 +91,10 @@ func GeneratePassword() string {
 }
 
 func SetPassword(hash string) {
+	mutex.Lock()
+	defer mutex.Unlock()
 	passwordHash = hash
+	clear(sessions)
 }
 
 var letterRunes = []rune("1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$&*")

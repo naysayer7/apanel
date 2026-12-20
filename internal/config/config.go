@@ -21,71 +21,112 @@ type Config struct {
 	AutoUpdate bool `json:"autoUpdate"`
 }
 
-var Cfg Config
+var cfgState Config
 var mutex sync.Mutex
 
-func Parse() (err error) {
-	bytes, err := os.ReadFile(CONFIG_FILE)
-	if errors.Is(err, os.ErrNotExist) {
-		err = createDefaultConfig()
-		if err != nil {
-			return err
-		}
-
-		bytes, err = os.ReadFile(CONFIG_FILE)
-		if err != nil {
-			return err
-		}
+func readConfig() (Config, error) {
+	var cfg Config
+	data, err := os.ReadFile(CONFIG_FILE)
+	if err != nil {
+		return cfg, err
 	}
+	err = json.Unmarshal(data, &cfg)
+	return cfg, err
+}
 
+func Parse() error {
+	parsed, err := readConfig()
+	if errors.Is(err, os.ErrNotExist) {
+		password := auth.GeneratePassword()
+		if err := savePassword(Config{}, password); err != nil {
+			return err
+		}
+		log.Printf("Password: %s", password)
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	var parsed Config
-	if err := json.Unmarshal(bytes, &parsed); err != nil {
-		return err
-	}
-
 	if _, err := bcrypt.Cost([]byte(parsed.Password)); err != nil {
 		return errors.New("config contains an invalid password hash")
 	}
-	Cfg = parsed
+	cfgState = parsed
+	auth.SetPassword(parsed.Password)
 	return nil
 }
 
-func createDefaultConfig() error {
-	password := auth.GeneratePassword()
+// ResetPassword is for the offline CLI, including first setup and recovery.
+func ResetPassword(password string) error {
+	cfg, err := readConfig()
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return savePassword(cfg, password)
+}
+
+func PasswordEnabled() bool {
+	mutex.Lock()
+	defer mutex.Unlock()
+	return cfgState.Password != ""
+}
+
+func SetPassword(password string) error {
+	mutex.Lock()
+	defer mutex.Unlock()
+	if cfgState.Password == "" {
+		return errors.New("password changes are unavailable in temporary sessions")
+	}
+	if err := checkCurrentConfig(); err != nil {
+		return err
+	}
+	return savePassword(cfgState, password)
+}
+
+// Publish the new hash only after the configuration is safely on disk.
+func savePassword(cfg Config, password string) error {
 	hash, err := auth.HashPassword(password)
 	if err != nil {
 		return err
 	}
-	config := Config{
-		Password: hash,
-	}
-	bytes, err := json.MarshalIndent(config, "", "  ")
-	if err != nil {
+	cfg.Password = hash
+	if err := save(cfg); err != nil {
 		return err
 	}
-
-	log.Printf("Password: %s", password)
-	return os.WriteFile(CONFIG_FILE, bytes, 0644)
+	cfgState = cfg
+	auth.SetPassword(hash)
+	return nil
 }
 
 func AutoUpdate() bool {
 	mutex.Lock()
 	defer mutex.Unlock()
-	return Cfg.AutoUpdate
+	return cfgState.AutoUpdate
 }
 
 func SetAutoUpdate(enabled bool) error {
 	mutex.Lock()
 	defer mutex.Unlock()
-	updated := Cfg
+	if err := checkCurrentConfig(); err != nil {
+		return err
+	}
+	updated := cfgState
 	updated.AutoUpdate = enabled
 	if err := save(updated); err != nil {
 		return err
 	}
-	Cfg = updated
+	cfgState = updated
+	return nil
+}
+
+// Don't overwrite an offline password reset while the panel awaits restart.
+func checkCurrentConfig() error {
+	disk, err := readConfig()
+	if err != nil {
+		return err
+	}
+	if disk != cfgState {
+		return errors.New("configuration changed on disk; restart the panel")
+	}
 	return nil
 }
 

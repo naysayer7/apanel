@@ -1,6 +1,7 @@
 import { get } from './client'
 
 export interface HostInfoResponse {
+  temporarySession: boolean
   hostname: string
   uptime: number
   bootTime: number

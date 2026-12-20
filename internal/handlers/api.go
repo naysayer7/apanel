@@ -33,6 +33,7 @@ func RegisterApiHandlers(server *http.ServeMux) {
 	}
 	limiter := middleware.MakeLimiter(10, 1*time.Second)
 
+	server.HandleFunc("POST /api/auth/password", apiMiddleware(passwordHandler, limiter, false))
 	server.HandleFunc("POST /api/auth", apiMiddleware(authHandler, limiter, true))
 	// Opened by the browser directly, so it answers with a redirect or plain text instead of JSON
 	server.HandleFunc("GET /api/auth/token", limiter.Middleware(tokenAuthHandler))
@@ -96,7 +97,10 @@ func hostInfoHandler(w http.ResponseWriter, r *http.Request) {
 		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to get system info", err.Error())
 		return
 	}
-	json.NewEncoder(w).Encode(info)
+	json.NewEncoder(w).Encode(struct {
+		*host.InfoStat
+		TemporarySession bool `json:"temporarySession"`
+	}{info, !config.PasswordEnabled()})
 }
 
 func sensorsHandler(w http.ResponseWriter, r *http.Request) {
@@ -192,17 +196,44 @@ func updateAutoHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]bool{"autoUpdate": req.Enabled})
 }
 
-func authHandler(w http.ResponseWriter, r *http.Request) {
+// Require an explicit string: missing and null must not count as a blank password.
+func readPassword(w http.ResponseWriter, r *http.Request) *string {
 	var req struct {
-		Password string `json:"password"`
+		Password *string `json:"password"`
 	}
-	err := json.NewDecoder(r.Body).Decode(&req)
-	if err != nil {
-		helpers.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request body", err.Error())
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Password == nil {
+		helpers.WriteErrorResponse(w, http.StatusBadRequest, "Expected a password string", "")
+		return nil
+	}
+	return req.Password
+}
+
+func passwordHandler(w http.ResponseWriter, r *http.Request) {
+	if !config.PasswordEnabled() {
+		helpers.WriteErrorResponse(w, http.StatusConflict, "Temporary sessions have no password", "")
 		return
 	}
+	password := readPassword(w, r)
+	if password == nil {
+		return
+	}
+	if len(*password) > 72 {
+		helpers.WriteErrorResponse(w, http.StatusBadRequest, "Password exceeds 72 bytes", "")
+		return
+	}
+	if err := config.SetPassword(*password); err != nil {
+		helpers.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to save password", err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
 
-	sessionId := auth.Authenticate(req.Password)
+func authHandler(w http.ResponseWriter, r *http.Request) {
+	password := readPassword(w, r)
+	if password == nil {
+		return
+	}
+	sessionId := auth.Authenticate(*password)
 	if sessionId == "" {
 		helpers.WriteErrorResponse(w, http.StatusUnauthorized, "Authentication failed", "")
 		return

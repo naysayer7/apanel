@@ -20,6 +20,17 @@ import (
 const DEFAULT_LISTEN_ADDR = "127.0.0.1:3000"
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "set-password" {
+		if len(os.Args) == 3 && (os.Args[2] == "-h" || os.Args[2] == "--help") {
+			fmt.Println("Usage: apanel set-password [password]\nOmit the password to prompt or read one line from stdin. An empty password allows anyone to log in.")
+			return
+		}
+		if err := setPassword(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println("Password saved. Restart the panel if it is running.")
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "connect" {
 		os.Exit(connect.Main(os.Args[2:]))
 	}
@@ -32,7 +43,7 @@ func main() {
 	tokenFile := flag.String("token-file", "", "With -session: file holding the one-time login token, deleted once read")
 	removeExe := flag.Bool("remove-executable", false, "With -session: delete the executable once started")
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "Usage: apanel [options]\n       apanel connect [options] [user@]host   run the panel on a server over SSH, see apanel connect -h\n\nOptions:\n")
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage: apanel [options]\n       apanel set-password [password]         set the login password (prompts if omitted)\n       apanel connect [options] [user@]host   run the panel on a server over SSH, see apanel connect -h\n\nOptions:\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -56,7 +67,6 @@ func main() {
 		if err := config.Parse(); err != nil {
 			log.Fatal("Error parsing config: ", err)
 		}
-		auth.SetPassword(config.Cfg.Password)
 	}
 
 	var ln net.Listener

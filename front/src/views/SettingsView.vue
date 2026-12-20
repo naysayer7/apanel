@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { PhArrowsClockwise, PhCheck } from '@phosphor-icons/vue'
-import { onMounted, ref } from 'vue'
+import { inject, onMounted, ref, type Ref } from 'vue'
 import { applyUpdate, getUpdateStatus, setAutoUpdate, type UpdateStatus } from '@/api/update'
+import type { HostInfoResponse } from '@/api/host-info'
+import { setPassword } from '@/api/auth'
+import router from '@/router'
 import { useAction } from '@/utils/hooks'
 import { setTheme, theme, type Theme } from '@/utils/theme'
 import { formatDate, formatRelativeTime } from '@/utils/time'
@@ -19,6 +22,28 @@ const THEMES: { value: Theme; label: string }[] = [
 const status = ref<UpdateStatus>()
 const restarting = ref(false)
 const { pending, error, run } = useAction()
+
+const host = inject<Ref<HostInfoResponse | undefined>>('host')
+const password = ref('')
+const confirmation = ref('')
+const { pending: saving, error: passwordError, run: save } = useAction()
+
+async function changePassword() {
+  if (password.value !== confirmation.value) return
+  if (
+    !password.value &&
+    !confirm(
+      'Anyone who can reach the panel will be able to log in with a blank password. Continue?',
+    )
+  ) {
+    return
+  }
+  const saved = await save(async () => {
+    await setPassword(password.value)
+    return true
+  })
+  if (saved) router.replace('/login')
+}
 
 async function load(check = false) {
   const result = await run(() => getUpdateStatus(check))
@@ -95,6 +120,27 @@ async function toggleAutoUpdate(event: Event) {
       <div class="muted">
         System follows your desktop theme. Your choice is saved in this browser.
       </div>
+    </section>
+
+    <section v-if="host && !host.temporarySession">
+      <h3>Password</h3>
+      <ErrorMessage :error="passwordError" @dismiss="passwordError = undefined" />
+      <form @submit.prevent="changePassword">
+        <label
+          >New password<input v-model="password" type="password" autocomplete="new-password"
+        /></label>
+        <label
+          >Confirm password<input
+            v-model="confirmation"
+            type="password"
+            autocomplete="new-password"
+        /></label>
+        <div v-if="password !== confirmation" class="invalid">Passwords do not match.</div>
+        <div class="muted">
+          Leave both fields blank to allow anyone to log in. Saving signs out all sessions.
+        </div>
+        <button type="submit" :disabled="saving || password !== confirmation">Set password</button>
+      </form>
     </section>
 
     <section>
@@ -193,6 +239,20 @@ h3 span {
   font-size: 12px;
   font-weight: 400;
   margin-right: 18px;
+}
+form {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+form label {
+  display: grid;
+  grid-template-columns: 142px minmax(0, 1fr);
+  align-items: center;
+  width: min(100%, 420px);
+}
+form input {
+  min-width: 0;
 }
 .theme-row,
 .versions {
