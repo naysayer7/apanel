@@ -6,6 +6,7 @@ build_dir=build/apanel
 
 rm -rf $build_dir
 mkdir -p "$build_dir"
+cp LICENSE "$build_dir/"
 
 # Build the frontend before Go embeds it into the executable.
 (cd front && npm install && npm run build)
@@ -17,6 +18,8 @@ go mod download
 version=$(git describe --tags --exact-match 2>/dev/null || echo dev)
 # Static (no cgo), like the releases: it runs on any distro, also when "apanel connect" uploads it to a server
 CGO_ENABLED=0 go build -ldflags "-X apanel/internal/version.Version=$version" -o "$build_dir/apanel" .
+
+CGO_ENABLED=0 node scripts/notices.mjs > "$build_dir/THIRD_PARTY_NOTICES"
 
 cd build
 tar -czf apanel_$build_stamp.tar.gz apanel

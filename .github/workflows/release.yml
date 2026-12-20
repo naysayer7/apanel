@@ -43,8 +43,10 @@ jobs:
           for arch in amd64 arm64; do
             dir="out/$arch/apanel"
             mkdir -p "$dir"
+            cp LICENSE "$dir/"
             CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
               -ldflags "-s -w -X apanel/internal/version.Version=$GITHUB_REF_NAME" -o "$dir/apanel" .
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" node scripts/notices.mjs > "$dir/THIRD_PARTY_NOTICES"
             tar -C "out/$arch" -czf "apanel_linux_$arch.tar.gz" apanel
           done
           sha256sum apanel_linux_*.tar.gz > SHA256SUMS
