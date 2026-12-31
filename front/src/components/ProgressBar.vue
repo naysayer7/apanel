@@ -1,9 +1,9 @@
 <script setup lang="ts">
-defineProps<{ value: number }>()
+defineProps<{ value: number; vertical?: boolean }>()
 </script>
 <template>
-  <div class="track" aria-hidden="true">
-    <div :style="{ width: Math.min(100, Math.max(0, value)) + '%' }" />
+  <div class="track" :class="{ vertical }" aria-hidden="true">
+    <div :style="{ [vertical ? 'height' : 'width']: Math.min(100, Math.max(0, value)) + '%' }" />
   </div>
 </template>
 <style scoped>
@@ -16,5 +16,12 @@ defineProps<{ value: number }>()
 .track div {
   height: 100%;
   background: currentColor;
+}
+.vertical {
+  display: flex;
+  align-items: end;
+}
+.vertical div {
+  width: 100%;
 }
 </style>

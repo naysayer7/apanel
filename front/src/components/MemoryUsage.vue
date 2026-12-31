@@ -2,10 +2,10 @@
 import type { MemoryStats } from '@/api/system-stats'
 import ProgressBar from './ProgressBar.vue'
 import { formatBytes } from '@/utils/string'
-defineProps<{ stats: MemoryStats | undefined }>()
+defineProps<{ compact: boolean; stats: MemoryStats | undefined }>()
 </script>
 <template>
-  <section>
+  <section :class="{ compact }">
     <h4>
       Memory <span v-if="stats" class="good">{{ stats.usedPercent.toFixed(1) }}%</span>
     </h4>
@@ -45,5 +45,28 @@ strong {
 }
 .mono {
   color: var(--text-color);
+}
+@media (max-width: 700px) {
+  .compact strong {
+    font: inherit;
+    margin: 0;
+  }
+  .compact div.muted {
+    font: 13px var(--monospace-font);
+    margin-top: 11px;
+    color: inherit;
+  }
+  .compact .track {
+    margin: 10px 0 4px;
+  }
+  .compact footer,
+  .compact .mono {
+    font-size: 11px;
+    color: var(--secondary-text-color);
+  }
+  .compact .mono {
+    font-family: inherit;
+    float: none;
+  }
 }
 </style>

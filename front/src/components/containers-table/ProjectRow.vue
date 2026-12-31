@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { mobile } from '@/utils/mobile'
+import RowActions from '@/components/RowActions.vue'
 import CpuCell from './CpuCell.vue'
 import type { DockerContainerAction, DockerContainerSummary } from '@/api/docker/docker.ts'
 import ContainerRow from './ContainerRow.vue'
@@ -17,7 +19,7 @@ const emit = defineEmits<{
   (e: 'action', action: DockerContainerAction, ids: string[]): void
 }>()
 
-const collapsed = ref(true)
+const collapsed = ref(!mobile.value)
 
 const indicatorState = computed(() => {
   const allRunning = props.containers.every((container) => container.state === 'running')
@@ -54,7 +56,9 @@ function action(action: DockerContainerAction) {
       <td><StatusIndicator :state="indicatorState" /></td>
       <td>
         <strong>{{ project }}</strong>
-        <small v-if="partial" class="muted"> · Only {{ containers.length }} matching containers</small>
+        <small v-if="partial" class="muted">
+          · Only {{ containers.length }} matching containers</small
+        >
       </td>
       <td></td>
       <td class="muted">{{ runningCount }}/{{ containers.length }} running</td>
@@ -62,12 +66,19 @@ function action(action: DockerContainerAction) {
       <td></td>
       <td></td>
       <td>
-        <div class="row-buttons" role="group" :aria-label="project">
+        <RowActions
+          inline
+          :label="project"
+          :properties="[
+            ['Containers', containers.map((c) => c.names[0] || c.id)],
+            ['Running', runningCount],
+          ]"
+        >
           <button v-if="anyRunning" :disabled="pending" @click="action('stop')">Stop</button>
           <button v-else :disabled="pending" @click="action('start')">Start</button>
           <button class="secondary" :disabled="pending" @click="action('restart')">Restart</button>
           <button class="danger" :disabled="pending" @click="action('remove')">Remove</button>
-        </div>
+        </RowActions>
       </td>
     </tr>
     <template v-if="!collapsed">

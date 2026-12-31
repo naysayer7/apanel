@@ -77,12 +77,12 @@ useInterval(
     :error="error ?? dockerStore.error"
     @dismiss="error = dockerStore.error = undefined"
   />
-  <table v-if="dockerStore.containers" class="data-table">
+  <table v-if="dockerStore.containers" class="data-table compact">
     <thead>
       <tr>
         <th class="narrow"></th>
         <th class="narrow"></th>
-        <th>Name</th>
+        <th>Name<span class="image-label"> / Image</span></th>
         <th>Image</th>
         <th>Status</th>
         <th class="num">CPU</th>
@@ -136,5 +136,77 @@ table :deep(td:nth-child(-n + 2)),
 }
 .narrow {
   width: 24px;
+}
+.image-label {
+  display: none;
+}
+@media (max-width: 700px) {
+  .toolbar label {
+    width: 100%;
+  }
+  table {
+    --columns: minmax(0, 1fr) 26% 52px 42px;
+    --row-height: 66px;
+  }
+  .image-label {
+    display: inline;
+  }
+  table th:is(:first-child, :nth-child(2), :nth-child(4), :nth-child(n + 7)) {
+    display: none;
+  }
+  table :deep(tr td:nth-child(n)) {
+    height: auto;
+    min-width: 0;
+    padding: 0 3px 0 0;
+    text-align: left;
+  }
+  table :deep(tr:not(.project) td:nth-child(-n + 2):not([colspan])),
+  table :deep(td:nth-child(8)),
+  table :deep(.project td:is(:nth-child(4), :nth-child(7))) {
+    display: none;
+  }
+  table :deep(td:nth-child(4)) {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 11px;
+  }
+  table :deep(td:nth-child(7)) {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 11px;
+  }
+  table :deep(td:nth-child(9)) {
+    grid-column: -2;
+    grid-row: 1/3;
+  }
+  table :deep(td:nth-child(6)) {
+    grid-column: -3;
+    grid-row: 1/3;
+    text-align: right;
+  }
+  table :deep(td:nth-child(3)) {
+    font-size: 13px;
+    font-weight: 500;
+  }
+  table :deep(.project) {
+    grid-template-columns: 26px 13px minmax(0, 1fr) 26% 52px 42px;
+    min-height: 50px;
+    padding-block: 2px;
+    row-gap: 0;
+  }
+  table :deep(.project td) {
+    grid-row: 1/3;
+  }
+  table :deep(.project td:first-child button) {
+    width: 34px;
+    margin-left: -9px;
+  }
+  table :deep(.nested),
+  table :deep(.nested + td) {
+    margin-left: 18px;
+  }
+  table :deep(.port) {
+    white-space: normal;
+  }
 }
 </style>

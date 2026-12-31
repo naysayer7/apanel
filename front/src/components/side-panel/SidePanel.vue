@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { mobile } from '@/utils/mobile'
+import { ref } from 'vue'
+import { PhDotsThree } from '@phosphor-icons/vue'
+import BottomSheet from '../BottomSheet.vue'
 import {
   PhPulse,
   PhFolderOpen,
@@ -10,6 +14,9 @@ import {
   PhGear,
 } from '@phosphor-icons/vue'
 import BrandLogo from '../BrandLogo.vue'
+
+const open = ref(false)
+
 const items = [
   ['Processes', 'processes', PhPulse, '#078953', '#48d99c'],
   ['Files', 'files', PhFolderOpen, '#0786cf', '#5bc5ff'],
@@ -20,13 +27,17 @@ const items = [
   ['Docker', 'docker', PhCube, '#0871db', '#51abff'],
   ['Settings', 'settings', PhGear, '#536071', '#b1bccd'],
 ] as const
+const primary = items.filter(([, path]) =>
+  ['processes', 'files', 'network', 'docker'].includes(path),
+)
+const extra = items.filter((item) => !primary.includes(item))
 </script>
 <template>
   <aside>
-    <BrandLogo class="logo" />
+    <BrandLogo v-if="!mobile" class="logo" />
     <nav>
       <RouterLink
-        v-for="[name, path, icon, light, dark] in items"
+        v-for="[name, path, icon, light, dark] in mobile ? primary : items"
         :key="path"
         :to="'/' + path"
         :title="name"
@@ -34,9 +45,26 @@ const items = [
         :class="{ active: $route.path.split('/')[1] === path }"
         :style="{ '--tint': 'light-dark(' + light + ',' + dark + ')' }"
       >
-        <component :is="icon" weight="duotone" :size="20" /><span>{{ name }}</span>
+        <component :is="icon" weight="duotone" :size="mobile ? 22 : 20" /><span>{{ name }}</span>
       </RouterLink>
+      <button
+        v-if="mobile"
+        :class="{ active: extra.some(([, path]) => $route.path.split('/')[1] === path) }"
+        @click="open = true"
+      >
+        <PhDotsThree weight="duotone" :size="22" />More
+      </button>
     </nav>
+    <BottomSheet v-if="mobile && open" title="More" @close="open = false">
+      <RouterLink
+        class="destination"
+        v-for="[name, path, icon, light, dark] in extra"
+        :key="path"
+        :to="'/' + path"
+        :style="{ '--tint': 'light-dark(' + light + ',' + dark + ')' }"
+        ><component :is="icon" weight="duotone" :size="22" />{{ name }}</RouterLink
+      >
+    </BottomSheet>
   </aside>
 </template>
 <style scoped>
@@ -74,11 +102,11 @@ a {
   font-weight: 500;
   border-radius: 2px;
 }
-a:last-child {
+nav a:last-child {
   margin-top: auto;
   position: relative;
 }
-a:last-child::before {
+nav a:last-child::before {
   content: '';
   position: absolute;
   inset: -9px -6px auto;
@@ -99,12 +127,55 @@ svg {
   color: light-dark(color-mix(in srgb, var(--tint) 75%, black), var(--tint));
   font-weight: 600;
 }
-@media (max-width: 850px) {
+@media (701px <= width <= 850px) {
   aside :deep(span) {
     display: none;
   }
   .logo {
     padding: 0 11px;
+  }
+}
+@media (max-width: 700px) {
+  aside {
+    height: auto;
+    flex: none;
+    width: 100%;
+    border: 0;
+    border-top: var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav {
+    flex-direction: row;
+    gap: 2px;
+    padding: 6px;
+    min-height: 63px;
+  }
+  nav a,
+  nav button {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    height: 50px;
+    gap: 3px;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font-weight: 500;
+    font-size: 11px;
+    border: 0;
+  }
+  nav .active {
+    background: color-mix(in srgb, var(--tint) 12%, transparent);
+    color: light-dark(color-mix(in srgb, var(--tint) 75%, black), var(--tint));
+    font-weight: 600;
+  }
+  nav button {
+    --tint: var(--secondary-text-color);
+  }
+  nav button:hover:enabled {
+    background: var(--hover-bg-color);
   }
 }
 </style>

@@ -34,4 +34,13 @@ dd {
   font-family: var(--monospace-font);
   overflow-wrap: anywhere;
 }
+@media (max-width: 700px) {
+  dl {
+    font-size: 13px;
+    row-gap: 11px;
+  }
+  dd {
+    text-align: right;
+  }
+}
 </style>

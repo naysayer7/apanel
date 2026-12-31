@@ -20,12 +20,26 @@ label {
 svg {
   position: absolute;
   left: 8px;
-  top: 6px;
+  top: 50%;
+  transform: translateY(-50%);
   color: var(--secondary-text-color);
   pointer-events: none;
 }
 label input[type='search'] {
   width: 100%;
   padding-left: 28px;
+}
+@media (max-width: 700px) {
+  label {
+    min-width: 0;
+  }
+  svg {
+    width: 18px;
+    height: 18px;
+    left: 10px;
+  }
+  label input[type='search'] {
+    padding-left: 34px;
+  }
 }
 </style>

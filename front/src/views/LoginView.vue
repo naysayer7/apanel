@@ -91,4 +91,27 @@ footer {
   margin-top: 8px;
   color: var(--danger-color);
 }
+@media (max-width: 700px) {
+  form {
+    width: min(350px, calc(100vw - 32px));
+    padding: 24px 19px;
+  }
+  label {
+    font-size: 13px;
+    margin: 30px 0 14px;
+  }
+  form input[type='password'] {
+    height: 46px;
+    font-size: 16px;
+  }
+  button {
+    height: 46px;
+  }
+  footer {
+    margin-top: 26px;
+    padding-top: 20px;
+    border-top: var(--border);
+    overflow-wrap: anywhere;
+  }
+}
 </style>

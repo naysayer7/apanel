@@ -391,4 +391,66 @@ summary {
 .invalid {
   color: var(--danger-color);
 }
+@media (max-width: 700px) {
+  section {
+    padding: 14px;
+  }
+  h3 {
+    font-size: 16px;
+    margin: -1px -14px 14px;
+    padding: 0 14px 13px;
+    border-bottom: var(--border);
+  }
+  .preview b:before {
+    margin-top: 5px;
+    box-shadow:
+      0 6px var(--border-color),
+      0 12px var(--border-color);
+  }
+  .segmented {
+    gap: 6px;
+  }
+  .versions {
+    grid-template-columns: auto 1fr;
+  }
+  .versions dd {
+    text-align: right;
+  }
+  .buttons {
+    display: grid;
+    gap: 16px;
+  }
+  form label {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  form button {
+    width: 100%;
+  }
+
+  .preview.dark {
+    background: #10151e;
+  }
+  .preview.dark :is(i, b) {
+    background: #202936;
+  }
+  .preview.dark b:before {
+    background: #364357;
+    box-shadow:
+      0 6px #364357,
+      0 12px #364357;
+  }
+  .preview.light {
+    background: #f4f6f9;
+  }
+  .preview.light :is(i, b) {
+    background: white;
+  }
+  .preview.light b:before {
+    background: #dde3ec;
+    box-shadow:
+      0 6px #dde3ec,
+      0 12px #dde3ec;
+  }
+}
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobile } from '@/utils/mobile'
 import RowActions from '@/components/RowActions.vue'
 import { downloadUrl } from '@/api/files'
 import { PhArrowsClockwise } from '@phosphor-icons/vue'
@@ -54,8 +55,8 @@ function anacronPeriod(period: string): string {
   <div class="cron">
     <div class="toolbar">
       <h3>Jobs</h3>
-      <button class="secondary" :disabled="loading" @click="refresh">
-        <PhArrowsClockwise weight="duotone" :size="15" />Refresh
+      <button class="secondary refresh" aria-label="Refresh" :disabled="loading" @click="refresh">
+        <PhArrowsClockwise weight="duotone" :size="15" /><span v-if="!mobile">Refresh</span>
       </button>
     </div>
 
@@ -65,7 +66,7 @@ function anacronPeriod(period: string): string {
       <div v-for="warning in tables.warnings" :key="warning" class="notice">{{ warning }}</div>
 
       <section>
-        <table class="data-table">
+        <table class="data-table compact jobs">
           <thead>
             <tr>
               <th title="As written in the crontab: minute, hour, day of month, month, day of week">
@@ -142,7 +143,7 @@ function anacronPeriod(period: string): string {
         >
           Anacron
         </h3>
-        <table class="data-table">
+        <table class="data-table compact anacron">
           <thead>
             <tr>
               <th>Job</th>
@@ -218,5 +219,46 @@ td.command {
 
 .capitalize {
   text-transform: capitalize;
+}
+@media (max-width: 700px) {
+  .compact {
+    --columns: 42% 23% 35%;
+    padding-right: 0;
+  }
+  .jobs {
+    --row-height: 75px;
+  }
+  .compact th:nth-child(n + 4) {
+    display: none;
+  }
+  .compact tr :nth-child(n + 4) {
+    grid-column: 1/-1;
+    padding-right: 10px;
+  }
+  .jobs tr :nth-child(2) {
+    grid-column: 3;
+    grid-row: 1;
+    text-align: right;
+    padding-right: 10px;
+  }
+  .jobs tr :nth-child(3) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .jobs tr :nth-child(5) {
+    font-size: 11px;
+  }
+  td.script {
+    overflow-wrap: anywhere;
+    width: auto;
+  }
+  td.num {
+    white-space: normal;
+  }
+
+  table.compact tr td:nth-child(n) {
+    width: auto;
+    white-space: normal;
+  }
 }
 </style>

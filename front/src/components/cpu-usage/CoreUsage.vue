@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import ProgressBar from '../ProgressBar.vue'
-defineProps<{ coreIndex: number; value: number }>()
+defineProps<{ compact: boolean; coreIndex: number; value: number }>()
 </script>
 <template>
-  <div class="core mono">
+  <div class="core mono" :class="{ compact }">
     <span class="muted">{{ String(coreIndex).padStart(2, '0') }}</span
     ><ProgressBar
+      :vertical="compact"
       :value="value"
       :style="{
         color:
@@ -26,5 +27,18 @@ defineProps<{ coreIndex: number; value: number }>()
   gap: 5px;
   text-align: right;
   font-size: 11px;
+}
+@media (max-width: 700px) {
+  .compact {
+    display: block;
+    flex: 1;
+    min-width: 0;
+  }
+  .compact span {
+    display: none;
+  }
+  .compact .track {
+    height: 36px;
+  }
 }
 </style>

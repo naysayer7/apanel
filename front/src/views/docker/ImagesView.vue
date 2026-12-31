@@ -78,7 +78,7 @@ async function prune(all: boolean) {
 
     <ErrorMessage :error="error" @dismiss="error = undefined" />
 
-    <table v-if="images" class="data-table">
+    <table v-if="images" class="data-table resources">
       <thead>
         <tr>
           <th>Repository</th>
@@ -92,14 +92,14 @@ async function prune(all: boolean) {
       </thead>
       <tbody>
         <tr v-for="row in rows" :key="row.ref">
-          <td>
+          <td data-label="Repository">
             <RouterLink :to="`/docker/images/${row.image.id}`">{{ row.repository }}</RouterLink>
           </td>
-          <td :class="{ muted: !row.image.repoTags.length }">{{ row.tag }}</td>
-          <td class="mono">{{ shortId(row.image.id) }}</td>
-          <td class="muted">{{ formatRelativeTime(row.image.created) }}</td>
-          <td>{{ formatBytes(row.image.size) }}</td>
-          <td :class="{ muted: !row.image.containers.length }">
+          <td data-label="Tag" :class="{ muted: !row.image.repoTags.length }">{{ row.tag }}</td>
+          <td data-label="Image ID" class="mono">{{ shortId(row.image.id) }}</td>
+          <td data-label="Created" class="muted">{{ formatRelativeTime(row.image.created) }}</td>
+          <td data-label="Size">{{ formatBytes(row.image.size) }}</td>
+          <td data-label="Used by" :class="{ muted: !row.image.containers.length }">
             {{ row.image.containers.join(', ') || 'Unused' }}
           </td>
           <td>

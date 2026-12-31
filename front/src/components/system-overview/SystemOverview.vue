@@ -6,6 +6,8 @@ import MemoryUsage from '@/components/MemoryUsage.vue'
 import { useInterval } from '@/utils/hooks'
 import { ref } from 'vue'
 
+defineProps<{ compact: boolean }>()
+
 const cpuUsage = ref<number[] | undefined>(undefined)
 const memoryStats = ref<MemoryStats | undefined>(undefined)
 
@@ -25,10 +27,10 @@ useInterval(
 </script>
 
 <template>
-  <div class="system-overview">
-    <HostInfo />
-    <CpuUsage :cpuUsage="cpuUsage" />
-    <MemoryUsage :stats="memoryStats" />
+  <div class="system-overview" :class="{ compact }">
+    <HostInfo v-if="!compact" />
+    <CpuUsage :compact="compact" :cpuUsage="cpuUsage" />
+    <MemoryUsage :compact="compact" :stats="memoryStats" />
   </div>
 </template>
 
@@ -59,6 +61,36 @@ section {
   .system-overview {
     display: flex;
     flex-direction: column;
+  }
+}
+@media (max-width: 700px) {
+  .system-overview {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  section {
+    padding: 12px;
+  }
+  .system-overview.compact {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    border: var(--border);
+    background: var(--bg-color);
+    border-radius: 2px;
+    min-height: 106px;
+    align-items: center;
+  }
+  .compact section {
+    min-height: 0;
+    border: none;
+    padding: 0 clamp(6px, 2.7vw, 12px);
+    grid-row: auto;
+    grid-column: auto;
+  }
+  .compact section + section {
+    border-left: var(--border);
   }
 }
 </style>

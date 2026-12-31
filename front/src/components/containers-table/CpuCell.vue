@@ -38,4 +38,14 @@ const value = computed(() => {
 .track {
   height: 4px;
 }
+@media (max-width: 700px) {
+  .cpu {
+    grid-template-columns: 1fr;
+    font-size: 11px;
+  }
+  .track {
+    grid-row: 2;
+    margin-left: 4px;
+  }
+}
 </style>

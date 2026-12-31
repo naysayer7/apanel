@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobile } from '@/utils/mobile'
 import { PhArrowsClockwise } from '@phosphor-icons/vue'
 import { computed, ref } from 'vue'
 import { getNetworkInterfaces, type NetworkInterface } from '@/api/network'
@@ -29,6 +30,7 @@ async function refresh() {
     error.value = e as ApiErrorResponse
   }
 }
+defineExpose({ refresh })
 useInterval(refresh, 1000, true)
 
 /** Physical interfaces first, loopback last */
@@ -56,19 +58,43 @@ function problems(i: NetworkInterface) {
 <template>
   <section>
     <div class="toolbar">
-      <h3>Interfaces</h3>
+      <h3 v-if="!mobile">Interfaces</h3>
       <label>
         <input v-model="showContainer" type="checkbox" />
         Show container interfaces
         <span v-if="hiddenCount" class="muted">({{ hiddenCount }} hidden)</span> </label
-      ><button class="secondary" @click="refresh">
+      ><span v-if="mobile" class="muted">Last minute</span
+      ><button v-else class="secondary" @click="refresh">
         <PhArrowsClockwise weight="duotone" :size="15" />Refresh
       </button>
     </div>
 
     <ErrorMessage :error="error" @dismiss="error = undefined" />
 
-    <table v-if="interfaces" class="data-table">
+    <div v-if="interfaces && mobile" class="devices">
+      <article v-for="i in visible" :key="i.name">
+        <header>
+          <strong><StatusIndicator :state="i.up ? 'green' : 'gray'" />{{ i.name }}</strong
+          ><span class="mono">{{ i.addrs.join(', ') || '—' }}</span>
+        </header>
+        <div class="rates">
+          <span><i class="swatch rx-swatch" />RX/s</span
+          ><code>{{ formatBytes(current(i.rxRate)) }}</code>
+          <span><i class="swatch tx-swatch" />TX/s</span
+          ><code>{{ formatBytes(current(i.txRate)) }}</code>
+          <RateSparkline :rx="i.rxRate" :tx="i.txRate" />
+        </div>
+        <details>
+          <summary class="muted">
+            Total　<code>{{ formatBytes(i.rxBytes) }} / {{ formatBytes(i.txBytes) }}</code>
+            <span class="issue">{{ problems(i) }}</span>
+          </summary>
+          {{ [i.virtual ? 'virtual' : '', i.mac, 'MTU ' + i.mtu].filter(Boolean).join(' · ') }}
+        </details>
+      </article>
+      <span v-if="!visible.length" class="muted">No interfaces</span>
+    </div>
+    <table v-else-if="interfaces" class="data-table">
       <thead>
         <tr>
           <th>Name</th>
@@ -158,5 +184,54 @@ strong {
 .swatch {
   width: 7px;
   height: 7px;
+}
+@media (max-width: 700px) {
+  .toolbar {
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .toolbar label {
+    margin: 0;
+  }
+  article {
+    border: var(--border);
+    background: var(--bg-color);
+    padding: 10px 11px;
+    margin-bottom: 8px;
+    border-radius: 2px;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  header strong {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .rates {
+    display: grid;
+    grid-template-columns: auto 1fr 50%;
+    align-items: center;
+    color: var(--secondary-text-color);
+    gap: 5px 8px;
+    margin: 9px 0;
+  }
+  .rates code {
+    text-align: right;
+    margin-right: 8px;
+    color: var(--text-color);
+  }
+  .rates .sparkline {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  summary {
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .issue {
+    float: right;
+  }
 }
 </style>

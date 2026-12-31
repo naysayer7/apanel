@@ -72,7 +72,7 @@ const tooltip = computed(() => {
         <circle class="tx-dot" :cx="tooltip.x" :cy="y(tooltip.tx)" r="2.5" />
       </template>
     </svg>
-    <div v-if="tooltip" class="tooltip" :style="{ left: tooltip.x + 'px' }">
+    <div v-if="tooltip" class="tooltip" :style="{ left: (tooltip.x / WIDTH) * 100 + '%' }">
       <div><span class="swatch rx-swatch"></span>RX {{ formatBytes(tooltip.rx) }}/s</div>
       <div><span class="swatch tx-swatch"></span>TX {{ formatBytes(tooltip.tx) }}/s</div>
       <div class="when">{{ tooltip.when }}</div>
@@ -151,6 +151,15 @@ polyline {
 
 .when {
   color: var(--secondary-text-color);
+}
+@media (max-width: 700px) {
+  svg {
+    width: 100%;
+    height: auto;
+  }
+  .tooltip {
+    transform: translateX(-90%);
+  }
 }
 </style>
 

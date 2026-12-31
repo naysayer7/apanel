@@ -52,7 +52,7 @@ async function prune() {
 
     <ErrorMessage :error="error" @dismiss="error = undefined" />
 
-    <table v-if="volumes" class="data-table">
+    <table v-if="volumes" class="data-table resources">
       <thead>
         <tr>
           <th>Name</th>
@@ -65,17 +65,19 @@ async function prune() {
       </thead>
       <tbody>
         <tr v-for="volume in sorted" :key="volume.name">
-          <td class="name">
+          <td data-label="Name" class="name">
             <RouterLink :to="`/docker/volumes/${encodeURIComponent(volume.name)}`">
               {{ volume.name }}
             </RouterLink>
           </td>
-          <td>{{ volume.driver }}</td>
-          <td>{{ volume.size >= 0 ? formatBytes(volume.size) : '-' }}</td>
-          <td :class="{ muted: !volume.containers.length }">
+          <td data-label="Driver">{{ volume.driver }}</td>
+          <td data-label="Size">{{ volume.size >= 0 ? formatBytes(volume.size) : '-' }}</td>
+          <td data-label="Used by" :class="{ muted: !volume.containers.length }">
             {{ volume.containers.join(', ') || 'Unused' }}
           </td>
-          <td class="muted">{{ volume.createdAt ? formatRelativeTime(volume.createdAt) : '-' }}</td>
+          <td data-label="Created" class="muted">
+            {{ volume.createdAt ? formatRelativeTime(volume.createdAt) : '-' }}
+          </td>
           <td>
             <div class="actions">
               <button

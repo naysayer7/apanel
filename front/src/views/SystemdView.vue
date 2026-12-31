@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RowActions from '@/components/RowActions.vue'
+import { mobile } from '@/utils/mobile'
 import SearchField from '@/components/SearchField.vue'
 import { PhArrowsClockwise } from '@phosphor-icons/vue'
 import { computed, ref, watch } from 'vue'
@@ -152,12 +154,13 @@ async function act(s: Service, action: ServiceAction) {
       </span>
 
       <button
-        class="secondary"
+        class="secondary refresh"
+        aria-label="Refresh"
         :disabled="!startup"
         title="States refresh every 5 seconds. Startup states are read again on Refresh"
         @click="refresh"
       >
-        <PhArrowsClockwise weight="duotone" :size="15" />Refresh
+        <PhArrowsClockwise weight="duotone" :size="15" /><span v-if="!mobile">Refresh</span>
       </button>
     </div>
     <div class="toolbar">
@@ -173,7 +176,7 @@ async function act(s: Service, action: ServiceAction) {
     <ErrorMessage :error="loadError" @dismiss="loadError = undefined" />
     <ErrorMessage :error="error" @dismiss="error = undefined" />
 
-    <table v-if="services" class="data-table">
+    <table v-if="services" class="data-table compact">
       <thead>
         <tr>
           <th>Name</th>
@@ -217,8 +220,17 @@ async function act(s: Service, action: ServiceAction) {
           <td v-else :class="['nowrap mono', { muted: startup[s.name] !== 'enabled' }]">
             {{ startup[s.name] || '-' }}
           </td>
-          <td>
-            <div class="row-buttons" role="group" :aria-label="s.name">
+          <td class="menu">
+            <RowActions
+              inline
+              :label="s.name"
+              :properties="[
+                ['State', stateLabel(s.active, s.sub)],
+                ['Scope', scope],
+                ['Description', s.description],
+                ['Startup', startup?.[s.name]],
+              ]"
+            >
               <button v-if="isRunning(s)" :disabled="pending.has(s.name)" @click="act(s, 'stop')">
                 Stop
               </button>
@@ -236,7 +248,7 @@ async function act(s: Service, action: ServiceAction) {
               >
                 Restart
               </button>
-            </div>
+            </RowActions>
           </td>
         </tr>
         <tr v-if="filtered.length === 0">
@@ -312,5 +324,48 @@ td:nth-child(2) {
 
 .muted {
   color: var(--secondary-text-color);
+}
+@media (max-width: 700px) {
+  .toolbar label {
+    flex: 1;
+  }
+  .segmented button {
+    min-width: 0;
+    padding: 0 12px;
+  }
+  .toolbar .muted {
+    flex: 1;
+    text-align: right;
+    font-size: 11px;
+  }
+  table {
+    --columns: minmax(0, 1fr) 90px 42px;
+  }
+  th:nth-child(2),
+  th:nth-child(n + 4) {
+    display: none;
+  }
+  tr td:nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+    width: auto;
+  }
+  tr td:nth-child(4) {
+    grid-column: 2;
+    grid-row: 2;
+    color: var(--secondary-text-color);
+    font-size: 11px;
+  }
+  tr td:nth-child(-n + 2) {
+    padding-right: 6px;
+  }
+  td.name {
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  tr td.name {
+    width: auto;
+  }
 }
 </style>

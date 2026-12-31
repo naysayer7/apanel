@@ -13,18 +13,16 @@ const state = ref('all')
 const protocol = ref<'all' | 'tcp' | 'udp'>('all')
 const search = ref('')
 
-useInterval(
-  async () => {
-    try {
-      sockets.value = await getSockets()
-      error.value = undefined
-    } catch (e) {
-      error.value = e as ApiErrorResponse
-    }
-  },
-  3000,
-  true,
-)
+async function refresh() {
+  try {
+    sockets.value = await getSockets()
+    error.value = undefined
+  } catch (e) {
+    error.value = e as ApiErrorResponse
+  }
+}
+useInterval(refresh, 3000, true)
+defineExpose({ refresh })
 
 function endpoint(addr: string, port: number) {
   return addr.includes(':') ? `[${addr}]:${port}` : `${addr}:${port}`
@@ -109,7 +107,7 @@ const exposedCount = computed(() => (sockets.value ?? []).filter(isExposed).leng
 
     <ErrorMessage :error="error" @dismiss="error = undefined" />
 
-    <table v-if="sockets" class="data-table">
+    <table v-if="sockets" class="data-table compact">
       <thead>
         <tr>
           <th>Proto</th>
@@ -178,8 +176,8 @@ const exposedCount = computed(() => (sockets.value ?? []).filter(isExposed).leng
             </span>
           </td>
           <td>{{ s.user }}</td>
-          <td class="num mono">{{ s.recvQ }}</td>
-          <td class="num mono">{{ s.sendQ }}</td>
+          <td class="num mono"><span>Recv-Q </span>{{ s.recvQ }}</td>
+          <td class="num mono"><span>Send-Q </span>{{ s.sendQ }}</td>
         </tr>
         <tr v-if="filtered.length === 0">
           <td colspan="8" class="muted">No sockets</td>
@@ -223,5 +221,77 @@ tr.exposed td:first-child {
 
 .muted {
   color: var(--secondary-text-color);
+}
+td.num span {
+  display: none;
+}
+@media (max-width: 700px) {
+  h3 {
+    display: none;
+  }
+  .filters {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 1fr 1fr;
+  }
+  .filters label {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  select {
+    min-width: 0;
+  }
+  table {
+    --columns: 42% 31% 27%;
+    font-size: 11px;
+  }
+  th:nth-child(1),
+  th:nth-child(4),
+  th:nth-child(n + 6) {
+    display: none;
+  }
+  tr :nth-child(2) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  tr :nth-child(3) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  tr :nth-child(5) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  tr td:first-child:not([colspan]) {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  tr td:nth-child(6) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  tr td:nth-child(4) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  tr td.num {
+    color: var(--secondary-text-color);
+    text-align: left;
+    font-size: 10px;
+  }
+  td.num span {
+    display: inline;
+  }
+  tr.exposed td:first-child {
+    box-shadow: none;
+  }
+  tr.exposed {
+    box-shadow: inset 3px 0 var(--exposed-marker);
+  }
+  .badge {
+    display: block;
+    width: fit-content;
+    margin: 4px 0 0;
+  }
 }
 </style>

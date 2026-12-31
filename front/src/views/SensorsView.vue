@@ -282,4 +282,42 @@ header {
 .muted {
   color: var(--secondary-text-color);
 }
+@media (max-width: 700px) {
+  .toolbar h3 {
+    display: none;
+  }
+  .filter {
+    margin: 0;
+  }
+  .toolbar .online {
+    position: absolute;
+    top: 22px;
+    right: 14px;
+  }
+  .chip {
+    min-width: 0;
+  }
+  .chip td {
+    height: 31px;
+    padding: 4px 6px;
+  }
+  .chip td:first-child {
+    padding-left: 11px;
+  }
+  .chip td:last-child {
+    padding-right: 11px;
+  }
+  header {
+    gap: 8px;
+  }
+  .small {
+    font-size: 11px;
+  }
+  .gauge {
+    width: 44%;
+  }
+  .value {
+    width: 24%;
+  }
+}
 </style>

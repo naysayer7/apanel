@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { mobile } from '@/utils/mobile'
+import BrandLogo from './components/BrandLogo.vue'
 import { computed, ref, provide, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import SidePanel from './components/side-panel/SidePanel.vue'
@@ -6,6 +8,13 @@ import { Layout } from './router'
 import { getHostInfo, type HostInfoResponse } from './api/host-info'
 import { useInterval } from './utils/hooks'
 const route = useRoute()
+const content = ref<HTMLElement>()
+watch(
+  () => route.path,
+  () => {
+    if (mobile.value) content.value?.scrollTo(0, 0)
+  },
+)
 const blank = computed(() => route.meta.layout === Layout.Blank)
 const host = ref<HostInfoResponse>()
 provide('host', host)
@@ -49,13 +58,17 @@ const uptime = computed(() => {
     <SidePanel />
     <main>
       <header>
-        <h1>{{ title }}</h1>
+        <RouterLink v-if="mobile" to="/processes"><BrandLogo /></RouterLink>
+        <h1 v-else>{{ title }}</h1>
         <template v-if="host"
           ><span class="dot online mono">{{ host.hostname }}</span
           ><span class="mono muted" title="Uptime">{{ uptime }}</span></template
         >
       </header>
-      <div class="content"><RouterView /></div>
+      <div class="content" ref="content">
+        <h1 v-if="mobile && route.path !== '/processes'">{{ title }}</h1>
+        <RouterView />
+      </div>
     </main>
   </div>
 </template>
@@ -95,9 +108,43 @@ h1 {
   overflow: auto;
   flex: 1;
 }
-@media (max-width: 600px) {
+@media (max-width: 335px) {
   header .muted {
     display: none;
+  }
+}
+@media (max-width: 700px) {
+  .shell {
+    flex-direction: column-reverse;
+  }
+  main {
+    min-height: 0;
+  }
+  header {
+    padding: 0 12px;
+    gap: 12px;
+  }
+  header a {
+    color: inherit;
+    margin-right: auto;
+  }
+  header .dot {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .muted {
+    flex: none;
+    white-space: nowrap;
+  }
+  .content {
+    position: relative;
+    padding: 0 12px 14px;
+    overflow-wrap: anywhere;
+  }
+  h1 {
+    font-size: 20px;
+    line-height: 60px;
   }
 }
 </style>

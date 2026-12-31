@@ -17,7 +17,7 @@ const sorted = computed(() =>
   <div>
     <ErrorMessage :error="error" @dismiss="error = undefined" />
 
-    <table v-if="networks" class="data-table">
+    <table v-if="networks" class="data-table resources">
       <thead>
         <tr>
           <th>Name</th>
@@ -31,23 +31,23 @@ const sorted = computed(() =>
       </thead>
       <tbody>
         <tr v-for="network in sorted" :key="network.id">
-          <td>
+          <td data-label="Name">
             <RouterLink :to="`/docker/networks/${network.id}`">{{ network.name }}</RouterLink>
             <span v-if="network.internal" class="muted"> (internal)</span>
           </td>
-          <td class="mono">{{ shortId(network.id) }}</td>
-          <td>{{ network.driver }}</td>
-          <td>{{ network.scope }}</td>
-          <td class="mono">
+          <td data-label="Network ID" class="mono">{{ shortId(network.id) }}</td>
+          <td data-label="Driver">{{ network.driver }}</td>
+          <td data-label="Scope">{{ network.scope }}</td>
+          <td data-label="Subnet" class="mono">
             <div v-for="subnet in network.subnets" :key="subnet.subnet">
               {{ subnet.subnet }}
               <span v-if="subnet.gateway" class="muted">via {{ subnet.gateway }}</span>
             </div>
           </td>
-          <td :class="{ muted: !network.containers.length }">
+          <td data-label="Containers" :class="{ muted: !network.containers.length }">
             {{ network.containers.join(', ') || '-' }}
           </td>
-          <td class="muted">{{ formatRelativeTime(network.created) }}</td>
+          <td data-label="Created" class="muted">{{ formatRelativeTime(network.created) }}</td>
         </tr>
         <tr v-if="sorted.length === 0">
           <td colspan="7" class="muted">No networks</td>

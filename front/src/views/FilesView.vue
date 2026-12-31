@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RowActions from '@/components/RowActions.vue'
+import { mobile } from '@/utils/mobile'
 import {
   PhFolder,
   PhFolderOpen,
@@ -354,21 +356,21 @@ const permissionsHint =
           aria-label="Path"
         />
       </form>
-      <button class="secondary" :disabled="!listing?.parent" @click="open(listing!.parent!)">
+      <button class="secondary up" :disabled="!listing?.parent" @click="open(listing!.parent!)">
         Up
       </button>
-      <button class="secondary" :disabled="loading" @click="load">
-        <PhArrowsClockwise weight="duotone" :size="15" />Refresh
+      <button class="secondary refresh" aria-label="Refresh" :disabled="loading" @click="load">
+        <PhArrowsClockwise weight="duotone" :size="15" /><span v-if="!mobile">Refresh</span>
       </button>
       <button
-        class="secondary"
+        class="secondary disk"
         :disabled="!listing || measuring.has('')"
         title="Disk usage of every folder here, like du -x -d 1"
         @click="measure()"
       >
         Disk usage
       </button>
-      <button :disabled="!listing || !!upload" @click="fileInput?.click()">
+      <button class="send" :disabled="!listing || !!upload" @click="fileInput?.click()">
         <PhUploadSimple weight="duotone" :size="16" />Upload
       </button>
       <button
@@ -383,7 +385,7 @@ const permissionsHint =
     </div>
 
     <nav v-if="listing" class="crumbs">
-      <template v-for="(crumb, i) in crumbs" :key="crumb.path">
+      <template v-for="(crumb, i) in mobile ? [] : crumbs" :key="crumb.path">
         <span v-if="i > 1" class="muted">/</span>
         <a href="#" @click.prevent="open(crumb.path)">{{ crumb.name }}</a>
       </template>
@@ -425,7 +427,7 @@ const permissionsHint =
       @dragleave.self="dragging = false"
       @drop.prevent="onDrop"
     >
-      <table class="data-table">
+      <table class="data-table compact">
         <thead>
           <tr>
             <th class="check">
@@ -531,15 +533,27 @@ const permissionsHint =
             <td class="muted nowrap" :title="formatRelativeTime(e.modified)">
               {{ formatDate(e.modified) }}
             </td>
-            <td>
-              <div v-if="canDownload(e)" class="row-buttons" role="group" :aria-label="e.name">
+            <td class="menu">
+              <RowActions
+                inline
+                :label="e.name"
+                :properties="[
+                  ['Path', listing.path],
+                  ['Size', formatBytes(e.size)],
+                  ['Permissions', e.permissions],
+                  ['Owner', e.user + ':' + e.group],
+                  ['Modified', formatDate(e.modified)],
+                ]"
+              >
                 <a
+                  v-if="canDownload(e)"
+                  class="download"
                   :href="downloadUrl(joinPath(listing.path, e.name))"
                   :title="isDir(e) ? 'Download as .tar.gz, may be large' : 'Download'"
                   download
                   >{{ isDir(e) ? 'Download .tar.gz' : 'Download' }}</a
                 >
-              </div>
+              </RowActions>
             </td>
           </tr>
           <tr v-if="entries.length === 0">
@@ -720,5 +734,107 @@ td {
 
 .muted {
   color: var(--secondary-text-color);
+}
+@media (max-width: 700px) {
+  .files {
+    gap: 8px;
+    position: relative;
+  }
+  .toolbar {
+    display: contents;
+  }
+  .up {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 46px;
+  }
+  .path {
+    margin-right: 54px;
+  }
+  .path svg {
+    top: 11px;
+  }
+  .toolbar .refresh,
+  .send {
+    top: -50px;
+    right: 0;
+    position: absolute;
+  }
+  .send {
+    right: 48px;
+  }
+  .disk.secondary {
+    position: absolute;
+    right: 0;
+    top: 46px;
+    padding: 0;
+    background: none;
+    color: var(--accent-text-color);
+    border: none;
+    font-size: 12px;
+  }
+  .crumbs {
+    padding-right: 76px;
+    min-height: 36px;
+    gap: 4px 10px;
+  }
+  .hidden-toggle {
+    margin: 0;
+    order: 1;
+  }
+  .count {
+    display: none;
+  }
+  table {
+    --columns: 32px minmax(0, 1fr) 80px 42px;
+    --row-height: 54px;
+  }
+  tr > :is(:nth-child(4), :nth-child(5), th:nth-child(6), th:last-child) {
+    display: none;
+  }
+  tr td.check,
+  tr td.size {
+    grid-row: 1/3;
+  }
+  tr td.size {
+    grid-column: 3;
+    white-space: normal;
+  }
+  tr td.nowrap {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 11px;
+    white-space: normal;
+    padding-left: 25px;
+  }
+  tr td.name {
+    font-weight: 500;
+    font-size: 13px;
+  }
+  tr td.check {
+    width: auto;
+  }
+  .thumb {
+    width: 20px;
+    height: 20px;
+  }
+  .upload {
+    flex-wrap: wrap;
+  }
+
+  .up {
+    padding: 0;
+  }
+  .toolbar .refresh {
+    padding: 0;
+  }
+  tr td.size {
+    padding-right: 7px;
+  }
+  .name svg {
+    width: 20px;
+    height: 20px;
+  }
 }
 </style>

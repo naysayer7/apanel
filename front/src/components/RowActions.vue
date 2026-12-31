@@ -1,7 +1,12 @@
 <script setup lang="ts">
+import { mobile } from '@/utils/mobile'
+import BottomSheet from './BottomSheet.vue'
+import PropertyList, { type Property } from './PropertyList.vue'
 import { useId, ref, onBeforeUnmount } from 'vue'
 import { PhDotsThree } from '@phosphor-icons/vue'
-defineProps<{ label: string; detail?: string }>()
+
+const open = ref(false)
+defineProps<{ label: string; detail?: string; inline?: boolean; properties?: Property[] }>()
 const id = useId()
 const menu = ref<HTMLElement>()
 function position(event: Event) {
@@ -33,20 +38,31 @@ function onToggle(event: Event) {
 }
 </script>
 <template>
-  <button
-    class="trigger"
-    :popovertarget="id"
-    :aria-label="'Actions for ' + label"
-    @click="position"
-  >
-    <PhDotsThree weight="bold" :size="18" />
-  </button>
-  <div ref="menu" :id="id" popover @toggle="onToggle" @click="menu?.hidePopover()">
-    <header>
-      {{ label }}<small v-if="detail" class="mono muted">{{ detail }}</small>
-    </header>
-    <slot />
-  </div>
+  <template v-if="mobile">
+    <button class="trigger" :aria-label="'Actions for ' + label" @click="open = true">
+      <PhDotsThree weight="duotone" :size="22" />
+    </button>
+    <BottomSheet v-if="open" :title="label" @close="open = false">
+      <template #info><PropertyList v-if="properties" :items="properties" /></template><slot />
+    </BottomSheet>
+  </template>
+  <div v-else-if="inline" class="row-buttons" role="group" :aria-label="label"><slot /></div>
+  <template v-else>
+    <button
+      class="trigger"
+      :popovertarget="id"
+      :aria-label="'Actions for ' + label"
+      @click="position"
+    >
+      <PhDotsThree weight="bold" :size="18" />
+    </button>
+    <div ref="menu" :id="id" popover @toggle="onToggle" @click="menu?.hidePopover()">
+      <header>
+        {{ label }}<small v-if="detail" class="mono muted">{{ detail }}</small>
+      </header>
+      <slot />
+    </div>
+  </template>
 </template>
 <style scoped>
 .trigger {
@@ -102,5 +118,11 @@ small {
 }
 [popover] :deep(:is(button:enabled, a):hover) {
   background: var(--hover-bg-color);
+}
+@media (max-width: 700px) {
+  .trigger {
+    height: 44px;
+    width: 42px;
+  }
 }
 </style>

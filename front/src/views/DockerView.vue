@@ -90,4 +90,28 @@ h2 {
   color: var(--accent-text-color);
   border-bottom-color: var(--primary-color);
 }
+@media (max-width: 700px) {
+  .tabs {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .tab {
+    padding: 10px 2px;
+    text-align: center;
+    flex: auto;
+    font-size: clamp(11px, 3.3vw, 13px);
+  }
+  .header {
+    position: absolute;
+    right: 12px;
+    top: 21px;
+    max-width: 65%;
+  }
+  .engine {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+  }
+}
 </style>

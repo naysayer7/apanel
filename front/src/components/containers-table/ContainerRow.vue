@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RowActions from '@/components/RowActions.vue'
 import CpuCell from './CpuCell.vue'
 import type { DockerContainerAction, DockerContainerSummary } from '@/api/docker/docker.ts'
 import { computed } from 'vue'
@@ -76,12 +77,21 @@ function action(action: DockerContainerAction) {
     </td>
     <td class="muted">{{ formatRelativeTime(container.created) }}</td>
     <td>
-      <div class="row-buttons" role="group" :aria-label="name || container.id">
+      <RowActions
+        inline
+        :label="name || container.id"
+        :properties="[
+          ['Status', container.status],
+          ['Image', container.image],
+          ['Ports', ports.map((p) => p.label)],
+          ['Created', formatRelativeTime(container.created)],
+        ]"
+      >
         <button v-if="running" :disabled="pending" @click="action('stop')">Stop</button>
         <button v-else :disabled="pending" @click="action('start')">Start</button>
         <button class="secondary" :disabled="pending" @click="action('restart')">Restart</button>
         <button class="danger" :disabled="pending" @click="action('remove')">Remove</button>
-      </div>
+      </RowActions>
     </td>
   </tr>
 </template>
