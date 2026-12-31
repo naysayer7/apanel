@@ -2,8 +2,8 @@ package systemd
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"maps"
 	"os/exec"
 	"slices"
 	"strings"
@@ -50,6 +50,46 @@ func TestParseCgroup(t *testing.T) {
 		if scope, unit := parseCgroup(tt.cgroup); scope != tt.scope || unit != tt.unit {
 			t.Errorf("%q: got %q %q", tt.cgroup, scope, unit)
 		}
+	}
+}
+
+func TestParseLoadedUnits(t *testing.T) {
+	want := []loadedUnit{
+		{"dbus.service", "loaded", "active", "running", "D-Bus System Message Bus"},
+		{"broken.service", "loaded", "failed", "failed", "Failed service"},
+	}
+	for _, out := range []string{
+		"dbus.service   loaded  active  running D-Bus System Message Bus   \nbroken.service loaded failed failed Failed service\n",
+		`[{"unit":"dbus.service","load":"loaded","active":"active","sub":"running","description":"D-Bus System Message Bus"},
+		  {"unit":"broken.service","load":"loaded","active":"failed","sub":"failed","description":"Failed service"}]`,
+	} {
+		got, err := parseLoadedUnits([]byte(out))
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("parsed units: %+v, %v", got, err)
+		}
+	}
+	for _, out := range []string{"[invalid", "UNIT LOAD ACTIVE SUB DESCRIPTION", "partial.service loaded"} {
+		if _, err := parseLoadedUnits([]byte(out)); err == nil {
+			t.Errorf("unexpected success parsing %q", out)
+		}
+	}
+}
+
+func TestParseUnitFileTable(t *testing.T) {
+	got, err := parseUnitFileTable([]byte("dbus.service   static   \ngetty@.service enabled\napp.service disabled enabled\n"))
+	want := map[string]string{"dbus.service": "static", "app.service": "disabled"}
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("parsed unit files: %v, %v", got, err)
+	}
+	if _, err := parseUnitFileTable([]byte("incomplete.service")); err == nil {
+		t.Error("accepted a row without a state")
+	}
+}
+
+func TestParseShowLegacyTimestamp(t *testing.T) {
+	d := parseShow([]byte("ActiveEnterTimestamp=Thu 2026-12-31 23:29:31 UTC\nInactiveEnterTimestamp=\n"))
+	if d.ActiveSince != 1798759771 || d.InactiveSince != 0 {
+		t.Errorf("unexpected timestamps: %d, %d", d.ActiveSince, d.InactiveSince)
 	}
 }
 
@@ -142,40 +182,42 @@ func TestServicesMatchSystemctl(t *testing.T) {
 	}
 	ctx := context.Background()
 	for _, scope := range []Scope{ScopeSystem, ScopeUser} {
-		units, err := ListServices(ctx, scope)
-		if err != nil {
+		if _, err := systemctl(ctx, scope, "show", "-p", "Version"); err != nil {
 			t.Logf("%s: systemd not usable here: %v", scope, err)
 			continue
+		}
+		units, err := ListServices(ctx, scope)
+		if err != nil {
+			t.Fatalf("%s: %v", scope, err)
 		}
 		states, err := UnitFileStates(ctx, scope)
 		if err != nil {
 			t.Fatalf("%s: %v", scope, err)
 		}
-		out, err := systemctl(ctx, scope, "list-unit-files", "--type=service", "--output=json")
+		out, err := systemctl(ctx, scope, "list-unit-files", "--type=service", "--no-legend", "--full")
 		if err != nil {
 			t.Fatal(err)
 		}
-		var files []struct {
-			UnitFile string `json:"unit_file"`
-			State    string `json:"state"`
-		}
-		json.Unmarshal(out, &files)
-
 		listed := make(map[string]bool)
 		for _, u := range units {
 			listed[u.Name] = true
 		}
 		checked := 0
-		for _, f := range files {
-			if strings.HasSuffix(f.UnitFile, "@.service") {
+		for line := range strings.Lines(string(out)) {
+			fields := strings.Fields(line)
+			if len(fields) < 2 {
+				t.Fatalf("unexpected unit file: %q", line)
+			}
+			name, state := fields[0], fields[1]
+			if strings.HasSuffix(name, "@.service") {
 				continue
 			}
 			checked++
-			if !listed[f.UnitFile] {
-				t.Errorf("%s: %s is installed but not listed", scope, f.UnitFile)
+			if !listed[name] {
+				t.Errorf("%s: %s is installed but not listed", scope, name)
 			}
-			if states[f.UnitFile] != f.State {
-				t.Errorf("%s: %s: D-Bus says %q, systemctl %q", scope, f.UnitFile, states[f.UnitFile], f.State)
+			if states[name] != state {
+				t.Errorf("%s: %s: panel says %q, systemctl %q", scope, name, states[name], state)
 			}
 		}
 		t.Logf("%s: %d services listed, %d installed files compared", scope, len(units), checked)

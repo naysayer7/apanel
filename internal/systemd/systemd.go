@@ -69,7 +69,7 @@ func run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	// Plain output: no pager, no colors, no localized messages
-	cmd.Env = append(os.Environ(), "SYSTEMD_PAGER=", "SYSTEMD_COLORS=0", "LC_ALL=C.UTF-8")
+	cmd.Env = append(os.Environ(), "SYSTEMD_PAGER=", "SYSTEMD_COLORS=0", "LC_ALL=C.UTF-8", "TZ=UTC")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -105,14 +105,12 @@ type Unit struct {
 // take systemd much longer to work out, come from UnitFileStates. Templates (name@.service)
 // are left out, their instances are listed.
 func ListServices(ctx context.Context, scope Scope) ([]Unit, error) {
-	out, err := systemctl(ctx, scope, "list-units", "--all", "--type=service", "--output=json")
+	out, err := systemctl(ctx, scope, "list-units", "--all", "--type=service", "--output=json", "--no-legend", "--plain", "--full")
 	if err != nil {
 		return nil, err
 	}
-	var loaded []struct {
-		Unit, Load, Active, Sub, Description string
-	}
-	if err := json.Unmarshal(out, &loaded); err != nil {
+	loaded, err := parseLoadedUnits(out)
+	if err != nil {
 		return nil, fmt.Errorf("parsing systemctl list-units: %w", err)
 	}
 	installed, err := installedServices(ctx, scope)
@@ -136,6 +134,35 @@ func ListServices(ctx context.Context, scope Scope) ([]Unit, error) {
 	}
 	slices.SortFunc(list, func(a, b Unit) int { return strings.Compare(a.Name, b.Name) })
 	return list, nil
+}
+
+type loadedUnit struct {
+	Unit, Load, Active, Sub, Description string
+}
+
+// systemd 237 accepts --output=json but prints the table. Requesting plain,
+// untruncated rows without a legend lets us handle both formats in one call.
+func parseLoadedUnits(out []byte) ([]loadedUnit, error) {
+	var units []loadedUnit
+	out = bytes.TrimSpace(out)
+	if bytes.HasPrefix(out, []byte("[")) {
+		err := json.Unmarshal(out, &units)
+		return units, err
+	}
+	for line := range strings.Lines(string(out)) {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		if len(fields) < 4 || !strings.HasSuffix(fields[0], ".service") {
+			return nil, fmt.Errorf("unexpected service row: %q", line)
+		}
+		units = append(units, loadedUnit{
+			Unit: fields[0], Load: fields[1], Active: fields[2], Sub: fields[3],
+			Description: strings.Join(fields[4:], " "),
+		})
+	}
+	return units, nil
 }
 
 // installedServices lists the service files in the manager's unit folders (its UnitPath). It
@@ -177,10 +204,36 @@ func UnitFileStates(ctx context.Context, scope Scope) (map[string]string, error)
 		"org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager",
 		"ListUnitFilesByPatterns", "asas", "0", "1", "*.service")
 	out, err := run(ctx, "busctl", args...)
+	if err != nil && strings.Contains(err.Error(), "unrecognized option '--json=short'") {
+		// Older busctl has no JSON output. systemctl has the same first two
+		// columns with or without the optional vendor preset column.
+		out, err = systemctl(ctx, scope, "list-unit-files", "--type=service", "--no-legend", "--full")
+		if err != nil {
+			return nil, err
+		}
+		return parseUnitFileTable(out)
+	}
 	if err != nil {
 		return nil, err
 	}
 	return parseUnitFiles(out)
+}
+
+func parseUnitFileTable(out []byte) (map[string]string, error) {
+	states := make(map[string]string)
+	for line := range strings.Lines(string(out)) {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		if len(fields) < 2 || !strings.HasSuffix(fields[0], ".service") {
+			return nil, fmt.Errorf("unexpected unit file row: %q", line)
+		}
+		if !strings.HasSuffix(fields[0], "@.service") {
+			states[fields[0]] = fields[1]
+		}
+	}
+	return states, nil
 }
 
 // parseUnitFiles reads the a(ss) answer of ListUnitFilesByPatterns: pairs of path and state.
@@ -297,7 +350,11 @@ func GetDetails(ctx context.Context, scope Scope, name string) (Details, error) 
 	if err := ValidateUnit(name); err != nil {
 		return Details{}, err
 	}
-	out, err := systemctl(ctx, scope, "show", "--timestamp=unix", "-p", strings.Join(detailProperties, ","), "--", name)
+	properties := strings.Join(detailProperties, ",")
+	out, err := systemctl(ctx, scope, "show", "--timestamp=unix", "-p", properties, "--", name)
+	if err != nil && strings.Contains(err.Error(), "unrecognized option '--timestamp=unix'") {
+		out, err = systemctl(ctx, scope, "show", "-p", properties, "--", name)
+	}
 	if err != nil {
 		return Details{}, err
 	}
@@ -338,8 +395,18 @@ func parseShow(out []byte) Details {
 	}
 	// "@1794043614" with --timestamp=unix, empty when it never happened
 	timestamp := func(key string) int64 {
-		n, _ := strconv.ParseInt(strings.TrimPrefix(props[key], "@"), 10, 64)
-		return n
+		value := props[key]
+		if value == "" {
+			return 0
+		}
+		if n, err := strconv.ParseInt(strings.TrimPrefix(value, "@"), 10, 64); err == nil {
+			return n
+		}
+		// Without --timestamp=unix, run pins the locale and time zone.
+		if t, err := time.Parse("Mon 2006-01-02 15:04:05 UTC", value); err == nil {
+			return t.Unix()
+		}
+		return 0
 	}
 	// "[not set]" or the maximum uint64 when not tracked
 	optional := func(key string) *uint64 {
