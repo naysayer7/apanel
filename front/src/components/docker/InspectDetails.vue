@@ -12,6 +12,7 @@ const props = defineProps<{
   fetch: () => Promise<DockerInspect>
   /** Event types after which the data is fetched again */
   eventTypes: Type[]
+  hideRaw?: boolean
 }>()
 
 defineSlots<{
@@ -36,7 +37,7 @@ const { data, error } = useDockerResource(props.fetch, props.eventTypes)
 
     <template v-if="data">
       <slot :data="data" />
-      <details class="raw">
+      <details v-if="!hideRaw" class="raw">
         <summary>Inspect (raw JSON)</summary>
         <pre>{{ JSON.stringify(data, null, 2) }}</pre>
       </details>
@@ -48,6 +49,7 @@ const { data, error } = useDockerResource(props.fetch, props.eventTypes)
 <style scoped>
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   margin-bottom: 16px;
@@ -62,6 +64,17 @@ h3 {
   margin-left: auto;
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 700px) {
+  .actions:not(:empty) {
+    width: 100%;
+  }
+  .actions :deep(button) {
+    flex: 1;
+    padding-inline: 8px;
+  }
 }
 
 .inspect-details :deep(section) {

@@ -60,10 +60,20 @@ export function postWithProgress(
   }).then((response) => handleResponse(url, response))
 }
 
+export async function getStream(url: string, signal: AbortSignal) {
+  const response = await fetchResponse(url, { signal })
+  if (!response.ok) await handleResponse(url, response)
+  if (!response.body) throw new Error('Empty stream response')
+  return { stream: response.body, headers: response.headers }
+}
+
 async function request(url: string, init: RequestInit) {
-  let response: Response
+  return handleResponse(url, await fetchResponse(url, init))
+}
+
+async function fetchResponse(url: string, init: RequestInit) {
   try {
-    response = await fetch(API_BASE_URL + url, init)
+    return await fetch(API_BASE_URL + url, init)
   } catch (e) {
     // Cancelled by the caller, who knows it isn't a server problem
     if (init.signal?.aborted) return Promise.reject(e)
@@ -74,7 +84,6 @@ async function request(url: string, init: RequestInit) {
     }
     return Promise.reject(error)
   }
-  return handleResponse(url, response)
 }
 
 async function handleResponse(url: string, response: Response) {

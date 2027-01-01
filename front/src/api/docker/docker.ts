@@ -1,4 +1,4 @@
-import { get, post } from '../client'
+import { get, getStream, post } from '../client'
 
 export type DockerContainersSummaryResponse = Record<string, DockerContainerSummary>
 
@@ -122,6 +122,31 @@ export async function getDockerContainersSummary(): Promise<DockerContainersSumm
 
 export async function inspectDockerContainer(id: string): Promise<DockerInspect> {
   return (await get(`/docker/containers/${encodeURIComponent(id)}`)) as DockerInspect
+}
+
+export type LogStream = 'all' | 'stdout' | 'stderr'
+
+function logsPath(id: string, stream: LogStream) {
+  return `/docker/containers/${encodeURIComponent(id)}/logs?stream=${stream}`
+}
+
+export async function getContainerLogs(
+  id: string,
+  stream: LogStream,
+  tail: number,
+  follow: boolean,
+  signal: AbortSignal,
+) {
+  const { stream: body, headers } = await getStream(
+    `${logsPath(id, stream)}&tail=${tail}&follow=${follow ? 1 : 0}`,
+    signal,
+  )
+  const size = headers.get('X-Log-File-Size')
+  return { stream: body, fileSize: size === null ? undefined : Number(size) }
+}
+
+export function containerLogsDownloadUrl(id: string, stream: LogStream) {
+  return `/api${logsPath(id, stream)}&download=1`
 }
 
 export async function dockerContainersAction(

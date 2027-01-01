@@ -62,6 +62,7 @@ func RegisterApiHandlers(server *http.ServeMux) {
 	server.HandleFunc("GET /api/docker/cpu", apiMiddleware(docker.ApiDockerCPUHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/containers", apiMiddleware(docker.ApiDockerContainersSummaryHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/containers/{id}", apiMiddleware(docker.ApiDockerContainerInspectHandler, limiter, false))
+	server.HandleFunc("GET /api/docker/containers/{id}/logs", transferMiddleware(docker.ApiDockerContainerLogsHandler, limiter))
 	server.HandleFunc("POST /api/docker/containers/{action}", apiMiddleware(docker.ApiDockerContainersActionHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/images", apiMiddleware(docker.ApiDockerImagesHandler, limiter, false))
 	server.HandleFunc("GET /api/docker/images/{id}", apiMiddleware(docker.ApiDockerImageInspectHandler, limiter, false))

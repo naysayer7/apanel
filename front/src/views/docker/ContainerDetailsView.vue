@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   dockerContainersAction,
@@ -10,12 +11,14 @@ import { shortId } from '@/utils/docker'
 import { formatDate } from '@/utils/time'
 import { useAction } from '@/utils/hooks'
 import InspectDetails from '@/components/docker/InspectDetails.vue'
+import ContainerLogs from '@/components/docker/ContainerLogs.vue'
 import PropertyList, { type Property } from '@/components/PropertyList.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 
 const route = useRoute()
 const router = useRouter()
 const id = route.params.id as string
+const logs = ref(false)
 const { pending, error, run } = useAction()
 
 function general(data: DockerInspect): Property[] {
@@ -96,6 +99,7 @@ async function action(data: DockerInspect, action: DockerContainerAction) {
     back="/docker/containers"
     :fetch="() => inspectDockerContainer(id)"
     :event-types="['container']"
+    :hide-raw="logs"
   >
     <template #actions="{ data }">
       <button v-if="data.State?.Running" :disabled="pending" @click="action(data, 'stop')">
@@ -111,35 +115,68 @@ async function action(data: DockerInspect, action: DockerContainerAction) {
     <template #default="{ data }">
       <ErrorMessage :error="error" @dismiss="error = undefined" />
       <h3 class="name">{{ data.Name?.replace(/^\//, '') }}</h3>
-      <section>
-        <PropertyList :items="general(data)" />
-      </section>
-      <section v-if="ports(data).length">
-        <h4>Ports</h4>
-        <PropertyList :items="ports(data)" />
-      </section>
-      <section v-if="mounts(data).length">
-        <h4>Mounts</h4>
-        <PropertyList :items="mounts(data)" />
-      </section>
-      <section v-if="networks(data).length">
-        <h4>Networks</h4>
-        <PropertyList :items="networks(data)" />
-      </section>
-      <section v-if="env(data).length">
-        <h4>Environment</h4>
-        <PropertyList :items="env(data)" />
-      </section>
-      <section v-if="labels(data).length">
-        <h4>Labels</h4>
-        <PropertyList :items="labels(data)" />
-      </section>
+      <nav class="tab-strip" aria-label="Container" :style="{ '--active': Number(logs) }">
+        <button :aria-pressed="!logs" @click="logs = false">Details</button>
+        <button :aria-pressed="logs" @click="logs = true">Logs</button>
+      </nav>
+      <ContainerLogs
+        v-if="logs"
+        :id="id"
+        :running="!!data.State?.Running"
+        :tty="!!data.Config?.Tty"
+      />
+      <template v-else>
+        <section>
+          <PropertyList :items="general(data)" />
+        </section>
+        <section v-if="ports(data).length">
+          <h4>Ports</h4>
+          <PropertyList :items="ports(data)" />
+        </section>
+        <section v-if="mounts(data).length">
+          <h4>Mounts</h4>
+          <PropertyList :items="mounts(data)" />
+        </section>
+        <section v-if="networks(data).length">
+          <h4>Networks</h4>
+          <PropertyList :items="networks(data)" />
+        </section>
+        <section v-if="env(data).length">
+          <h4>Environment</h4>
+          <PropertyList :items="env(data)" />
+        </section>
+        <section v-if="labels(data).length">
+          <h4>Labels</h4>
+          <PropertyList :items="labels(data)" />
+        </section>
+      </template>
     </template>
   </InspectDetails>
 </template>
 
 <style scoped>
 .name {
-  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+.tab-strip {
+  max-width: 240px;
+  margin: 8px 0 16px;
+}
+.tab-strip button {
+  border: none;
+  background: transparent;
+  color: var(--secondary-text-color);
+}
+.tab-strip button:hover:enabled {
+  background: var(--hover-bg-color);
+}
+.tab-strip button[aria-pressed='true'] {
+  color: var(--accent-text-color);
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  .tab-strip {
+    max-width: none;
+  }
 }
 </style>
