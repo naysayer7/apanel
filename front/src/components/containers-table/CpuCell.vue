@@ -38,7 +38,7 @@ const value = computed(() => {
 .track {
   height: 4px;
 }
-@media (max-width: 700px) {
+@media (max-width: 1150px) {
   .cpu {
     grid-template-columns: 1fr;
     font-size: 11px;

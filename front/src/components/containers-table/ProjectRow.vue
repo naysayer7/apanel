@@ -21,6 +21,11 @@ const emit = defineEmits<{
 
 const collapsed = ref(!mobile.value)
 
+function measureRows(element: Element) {
+  const rows = element as HTMLElement
+  rows.style.setProperty('--rows-height', rows.scrollHeight + 'px')
+}
+
 const indicatorState = computed(() => {
   const allRunning = props.containers.every((container) => container.state === 'running')
   if (allRunning) {
@@ -51,8 +56,8 @@ function action(action: DockerContainerAction) {
 
 <template>
   <tbody>
-    <tr class="project">
-      <td><ButtonCollapse :collapsed="collapsed" @click="collapsed = !collapsed" /></td>
+    <tr class="project" @click="collapsed = !collapsed">
+      <td><ButtonCollapse :collapsed="collapsed" /></td>
       <td><StatusIndicator :state="indicatorState" /></td>
       <td>
         <strong>{{ project }}</strong>
@@ -65,7 +70,7 @@ function action(action: DockerContainerAction) {
       <CpuCell :ids="containers.filter((c) => c.state === 'running').map((c) => c.id)" />
       <td></td>
       <td></td>
-      <td>
+      <td @click.stop>
         <RowActions
           inline
           :label="project"
@@ -81,7 +86,9 @@ function action(action: DockerContainerAction) {
         </RowActions>
       </td>
     </tr>
-    <template v-if="!collapsed">
+  </tbody>
+  <Transition name="rows" @enter="measureRows" @before-leave="measureRows">
+    <tbody v-if="!collapsed">
       <ContainerRow
         v-for="container in containers"
         :key="container.id"
@@ -90,13 +97,31 @@ function action(action: DockerContainerAction) {
         nested
         @action="(action, ids) => emit('action', action, ids)"
       />
-    </template>
-  </tbody>
+    </tbody>
+  </Transition>
 </template>
 
 <style scoped>
 tr.project {
   background: color-mix(in srgb, var(--border-color) 45%, var(--bg-color));
+  cursor: pointer;
+}
+.project td:last-child {
+  cursor: auto;
+}
+.rows-enter-active,
+.rows-leave-active {
+  overflow: clip;
+  pointer-events: none;
+  max-height: var(--rows-height);
+  transition:
+    max-height var(--transition-duration) ease-in-out,
+    opacity var(--transition-duration) ease-in-out;
+}
+.rows-enter-from,
+.rows-leave-to {
+  max-height: 0;
+  opacity: 0;
 }
 strong {
   font-size: 13px;

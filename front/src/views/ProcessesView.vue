@@ -150,140 +150,144 @@ async function signal(p: Process, signal: ProcessSignal) {
 </script>
 
 <template>
-  <div class="processes">
-    <h1 v-if="mobile">{{ system ? 'System' : 'Processes' }}</h1>
-    <div v-if="mobile" class="mobile-tools">
-      <button class="secondary" @click="system = !system">
-        {{ system ? 'Processes' : 'System' }}</button
-      ><button class="secondary" aria-label="Refresh" @click="refresh">
-        <PhArrowsClockwise weight="duotone" :size="20" />
-      </button>
-    </div>
-    <SystemOverview :compact="mobile && !system" />
-    <template v-if="!mobile || !system">
-      <div class="toolbar">
-        <SearchField v-model="search" placeholder="PID, command, user..." /><label
-          ><input v-model="hideKernel" type="checkbox" /> Hide kernel threads</label
+  <div class="panels" :style="{ '--slide': system ? '100%' : '-100%' }">
+    <Transition name="screen">
+      <div class="processes" :key="Number(system)">
+        <h1 v-if="mobile">{{ system ? 'System' : 'Processes' }}</h1>
+        <div v-if="mobile" class="mobile-tools">
+          <button class="secondary" @click="system = !system">
+            {{ system ? 'Processes' : 'System' }}</button
+          ><button class="secondary" aria-label="Refresh" @click="refresh">
+            <PhArrowsClockwise weight="duotone" :size="20" />
+          </button>
+        </div>
+        <SystemOverview :compact="mobile && !system" />
+        <template v-if="!mobile || !system">
+          <div class="toolbar">
+            <SearchField v-model="search" placeholder="PID, command, user..." /><label
+              ><input v-model="hideKernel" type="checkbox" /> Hide kernel threads</label
+            >
+            <span
+              v-if="response"
+              class="muted"
+              :title="`CPU ${summary.cpu.toFixed(0)}% of ${response.cores * 100}%`"
+            >
+              {{ summary.total }} total<template v-if="!mobile">
+                · {{ summary.kernel }} kernel threads</template
+              >
+              · {{ summary.running }}
+              running
+              <template v-if="summary.zombie"> · {{ summary.zombie }} zombie</template>
+            </span>
+            <button
+              v-if="!mobile"
+              class="secondary"
+              title="Refresh"
+              aria-label="Refresh"
+              @click="refresh"
+            >
+              <PhArrowsClockwise weight="duotone" :size="16" />
+            </button>
+          </div>
+
+          <ErrorMessage :error="loadError" @dismiss="loadError = undefined" />
+          <ErrorMessage :error="error" @dismiss="error = undefined" />
+
+          <table v-if="response" class="data-table compact">
+            <thead>
+              <tr>
+                <th
+                  v-for="column in mobile
+                    ? COLUMNS.filter((c) => ['command', 'cpu', 'memory'].includes(c.key))
+                    : COLUMNS"
+                  :key="column.key"
+                  :class="['sortable', { goodSort: sortKey === column.key, num: column.num }]"
+                  :title="column.title"
+                  @click="sortBy(column.key)"
+                >
+                  {{ column.label }}
+                  <span class="sort-arrow">{{
+                    sortKey === column.key ? (sortDesc ? '↓' : '↑') : ''
+                  }}</span>
+                </th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="p in filtered" :key="p.pid">
+                <td v-if="!mobile" class="num mono">{{ p.pid }}</td>
+                <td v-if="!mobile" class="mono">{{ p.user }}</td>
+                <td class="command mono ellipsis" :title="p.command">
+                  <span :class="{ muted: p.kernel }">{{ p.command }}</span>
+                </td>
+                <td
+                  :class="[
+                    'state dot muted',
+                    { good: p.state === 'R', warning: p.state === 'Z' || p.state === 'D' },
+                  ]"
+                >
+                  {{ STATES[p.state] ?? p.state }}
+                  <span v-if="mobile" class="mono muted">{{ p.pid }} · {{ p.user }}</span>
+                </td>
+                <td class="num mono">
+                  <div class="usage" :style="{ '--load': Math.min(100, p.cpu) + '%' }">
+                    {{ p.cpu.toFixed(1) }}
+                  </div>
+                </td>
+                <td class="num mono" :title="`${p.memoryPercent.toFixed(1)}% of RAM`">
+                  {{ formatBytes(p.memory) }}
+                </td>
+                <td v-if="!mobile" class="num mono">{{ p.threads }}</td>
+                <td v-if="!mobile" class="muted nowrap" :title="formatDate(p.startTime)">
+                  {{ formatRelativeTime(p.startTime) }}
+                </td>
+                <td class="menu">
+                  <RowActions
+                    v-if="mobile || !p.kernel"
+                    :properties="[
+                      ['State', STATES[p.state]],
+                      ['PID', p.pid],
+                      ['User', p.user],
+                      ['Threads', p.threads],
+                      ['Started', formatDate(p.startTime)],
+                    ]"
+                    :label="p.command"
+                    :detail="`PID ${p.pid}`"
+                  >
+                    <template v-if="!p.kernel"
+                      ><button
+                        class="secondary"
+                        :disabled="pendingPids.has(p.pid)"
+                        title="Send SIGTERM: ask the process to exit"
+                        @click="signal(p, 'TERM')"
+                      >
+                        Terminate <code class="muted">SIGTERM</code>
+                      </button>
+                      <button
+                        class="danger"
+                        :disabled="pendingPids.has(p.pid)"
+                        title="Send SIGKILL: stop the process immediately"
+                        @click="signal(p, 'KILL')"
+                      >
+                        Force kill <code>SIGKILL</code>
+                      </button>
+                    </template></RowActions
+                  >
+                </td>
+              </tr>
+              <tr v-if="filtered.length === 0">
+                <td :colspan="COLUMNS.length + 1" class="muted">No processes</td>
+              </tr>
+            </tbody>
+          </table>
+          <LoaderBlock v-else-if="!loadError" />
+          <footer v-if="response" class="muted">
+            {{ filtered.length }} of {{ summary.total }} visible processes
+            <span v-if="!loadError" class="dot online">Live updates</span>
+          </footer></template
         >
-        <span
-          v-if="response"
-          class="muted"
-          :title="`CPU ${summary.cpu.toFixed(0)}% of ${response.cores * 100}%`"
-        >
-          {{ summary.total }} total<template v-if="!mobile">
-            · {{ summary.kernel }} kernel threads</template
-          >
-          · {{ summary.running }}
-          running
-          <template v-if="summary.zombie"> · {{ summary.zombie }} zombie</template>
-        </span>
-        <button
-          v-if="!mobile"
-          class="secondary"
-          title="Refresh"
-          aria-label="Refresh"
-          @click="refresh"
-        >
-          <PhArrowsClockwise weight="duotone" :size="16" />
-        </button>
       </div>
-
-      <ErrorMessage :error="loadError" @dismiss="loadError = undefined" />
-      <ErrorMessage :error="error" @dismiss="error = undefined" />
-
-      <table v-if="response" class="data-table compact">
-        <thead>
-          <tr>
-            <th
-              v-for="column in mobile
-                ? COLUMNS.filter((c) => ['command', 'cpu', 'memory'].includes(c.key))
-                : COLUMNS"
-              :key="column.key"
-              :class="['sortable', { goodSort: sortKey === column.key, num: column.num }]"
-              :title="column.title"
-              @click="sortBy(column.key)"
-            >
-              {{ column.label }}
-              <span class="sort-arrow">{{
-                sortKey === column.key ? (sortDesc ? '↓' : '↑') : ''
-              }}</span>
-            </th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="p in filtered" :key="p.pid">
-            <td v-if="!mobile" class="num mono">{{ p.pid }}</td>
-            <td v-if="!mobile" class="mono">{{ p.user }}</td>
-            <td class="command mono ellipsis" :title="p.command">
-              <span :class="{ muted: p.kernel }">{{ p.command }}</span>
-            </td>
-            <td
-              :class="[
-                'state dot muted',
-                { good: p.state === 'R', warning: p.state === 'Z' || p.state === 'D' },
-              ]"
-            >
-              {{ STATES[p.state] ?? p.state }}
-              <span v-if="mobile" class="mono muted">{{ p.pid }} · {{ p.user }}</span>
-            </td>
-            <td class="num mono">
-              <div class="usage" :style="{ '--load': Math.min(100, p.cpu) + '%' }">
-                {{ p.cpu.toFixed(1) }}
-              </div>
-            </td>
-            <td class="num mono" :title="`${p.memoryPercent.toFixed(1)}% of RAM`">
-              {{ formatBytes(p.memory) }}
-            </td>
-            <td v-if="!mobile" class="num mono">{{ p.threads }}</td>
-            <td v-if="!mobile" class="muted nowrap" :title="formatDate(p.startTime)">
-              {{ formatRelativeTime(p.startTime) }}
-            </td>
-            <td class="menu">
-              <RowActions
-                v-if="mobile || !p.kernel"
-                :properties="[
-                  ['State', STATES[p.state]],
-                  ['PID', p.pid],
-                  ['User', p.user],
-                  ['Threads', p.threads],
-                  ['Started', formatDate(p.startTime)],
-                ]"
-                :label="p.command"
-                :detail="`PID ${p.pid}`"
-              >
-                <template v-if="!p.kernel"
-                  ><button
-                    class="secondary"
-                    :disabled="pendingPids.has(p.pid)"
-                    title="Send SIGTERM: ask the process to exit"
-                    @click="signal(p, 'TERM')"
-                  >
-                    Terminate <code class="muted">SIGTERM</code>
-                  </button>
-                  <button
-                    class="danger"
-                    :disabled="pendingPids.has(p.pid)"
-                    title="Send SIGKILL: stop the process immediately"
-                    @click="signal(p, 'KILL')"
-                  >
-                    Force kill <code>SIGKILL</code>
-                  </button>
-                </template></RowActions
-              >
-            </td>
-          </tr>
-          <tr v-if="filtered.length === 0">
-            <td :colspan="COLUMNS.length + 1" class="muted">No processes</td>
-          </tr>
-        </tbody>
-      </table>
-      <LoaderBlock v-else-if="!loadError" />
-      <footer v-if="response" class="muted">
-        {{ filtered.length }} of {{ summary.total }} visible processes
-        <span v-if="!loadError" class="dot online">Live updates</span>
-      </footer></template
-    >
+    </Transition>
   </div>
 </template>
 
@@ -348,6 +352,9 @@ footer {
   }
 }
 @media (max-width: 700px) {
+  .mobile-tools {
+    right: 0;
+  }
   .toolbar label:first-child {
     width: 100%;
     margin-bottom: 4px;

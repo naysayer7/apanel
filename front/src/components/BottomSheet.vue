@@ -1,13 +1,20 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 defineProps<{ title: string }>()
-defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
 onMounted(() => dialog.value?.showModal())
+
+// Keep the dialog mounted until its native close transition finishes, including Escape.
+async function onClose() {
+  const animations = dialog.value?.getAnimations() ?? []
+  await Promise.allSettled(animations.map((animation) => animation.finished))
+  emit('close')
+}
 </script>
 <template>
   <Teleport to="body">
-    <dialog ref="dialog" :aria-label="title" @close="$emit('close')" @click.self="dialog?.close()">
+    <dialog ref="dialog" :aria-label="title" @close="onClose" @click.self="dialog?.close()">
       <section>
         <header>
           <h2>{{ title }}</h2>
@@ -30,9 +37,36 @@ dialog {
   color: var(--text-color);
   background: var(--bg-color);
   overscroll-behavior: contain;
+  transform: translateY(100%);
+  transition:
+    transform var(--transition-duration) ease-in,
+    display var(--transition-duration) allow-discrete,
+    overlay var(--transition-duration) allow-discrete;
+  pointer-events: none;
+}
+dialog[open] {
+  transform: translateY(0);
+  transition-timing-function: ease-out;
+  pointer-events: auto;
 }
 dialog::backdrop {
   background: #17233957;
+  opacity: 0;
+  transition:
+    opacity var(--transition-duration),
+    display var(--transition-duration) allow-discrete,
+    overlay var(--transition-duration) allow-discrete;
+}
+dialog[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  dialog[open] {
+    transform: translateY(100%);
+  }
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 section {
   padding: 8px 0 calc(10px + env(safe-area-inset-bottom));

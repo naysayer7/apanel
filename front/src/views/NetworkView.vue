@@ -20,7 +20,7 @@ const socketsTable = ref<InstanceType<typeof SocketsTable>>()
       >
         <PhArrowsClockwise weight="duotone" />
       </button>
-      <nav>
+      <nav class="tab-strip" :style="{ '--active': Number(sockets) }">
         <button
           v-for="name in ['Interfaces', 'Sockets']"
           :key="name"
@@ -31,13 +31,20 @@ const socketsTable = ref<InstanceType<typeof SocketsTable>>()
         </button>
       </nav></template
     >
-    <InterfacesTable ref="interfacesTable" v-show="!mobile || !sockets" />
-    <SocketsTable ref="socketsTable" v-show="!mobile || sockets" />
+    <div class="panels">
+      <Transition name="fade">
+        <InterfacesTable ref="interfacesTable" v-show="!mobile || !sockets" />
+      </Transition>
+      <Transition name="fade">
+        <SocketsTable ref="socketsTable" v-show="!mobile || sockets" />
+      </Transition>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.network {
+.network,
+.panels {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -48,20 +55,16 @@ h2 {
 }
 @media (max-width: 700px) {
   nav {
-    display: flex;
     margin-top: -8px;
   }
   nav button {
-    flex: 1;
     background: none;
     color: var(--secondary-text-color);
     border: none;
-    border-bottom: var(--border);
     height: 42px;
   }
   nav button[aria-pressed='true'] {
     color: var(--accent-text-color);
-    border-bottom: 2px solid;
     font-weight: 600;
   }
 

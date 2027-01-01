@@ -1,12 +1,7 @@
 <script setup lang="ts">
-import { PhCaretDown } from '@phosphor-icons/vue'
 defineProps<{
   collapsed: boolean
   disabled?: boolean
-}>()
-
-const emit = defineEmits<{
-  (e: 'click', clickEvent: MouseEvent): void
 }>()
 </script>
 
@@ -15,25 +10,21 @@ const emit = defineEmits<{
     :disabled="disabled"
     :aria-expanded="!collapsed"
     :aria-label="collapsed ? 'Expand' : 'Collapse'"
-    @click="emit('click', $event)"
-    :class="{
-      collapsed,
-    }"
   >
-    <PhCaretDown weight="bold" :size="13" />
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M6 4l4 4-4 4" :opacity="collapsed ? 1 : 0" />
+      <path d="M4 6l4 4 4-4" :opacity="collapsed ? 0 : 1" />
+    </svg>
   </button>
 </template>
 
 <style scoped>
 button {
   background: none;
-  color: inherit;
+  color: var(--secondary-text-color);
   border: none;
   cursor: pointer;
   padding: 2px;
-
-  will-change: transform;
-  transition: transform var(--transition-duration) ease-in-out;
 }
 
 button:hover:not(:disabled) {
@@ -45,7 +36,12 @@ button:disabled {
   opacity: 0.5;
 }
 
-button.collapsed {
-  transform: rotate(-90deg);
+path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity var(--transition-duration) ease-in-out;
 }
 </style>

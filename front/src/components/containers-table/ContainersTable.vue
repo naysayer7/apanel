@@ -126,19 +126,52 @@ useInterval(
 .toolbar label {
   width: 260px;
 }
-table :deep(td) {
-  height: 36px;
-}
 table :deep(td:nth-child(-n + 2)),
 .narrow {
   padding: 0 2px;
   text-align: right;
 }
-.narrow {
-  width: 24px;
+table :deep(.port) {
+  white-space: normal;
 }
 .image-label {
   display: none;
+}
+@media (width > 700px) {
+  /* Let each tbody clip its rows while sharing column widths with the header. */
+  table {
+    display: grid;
+    grid-template-columns: 24px 24px 1.2fr 1.5fr 1fr 138px 1fr 0.9fr max-content;
+    border-bottom: none;
+  }
+  table :deep(:is(thead, tbody, tr)) {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-content: start;
+  }
+  table :deep(:is(th, td)) {
+    align-content: center;
+  }
+  table :deep(td) {
+    min-height: 36px;
+    height: auto;
+    overflow-wrap: anywhere;
+  }
+  table :deep(td[colspan]) {
+    grid-column: 1 / -1;
+  }
+}
+@media (700px < width <= 1150px) {
+  table {
+    grid-template-columns: 24px 20px 1.2fr 1.2fr 1.2fr 60px 1fr 0.9fr max-content;
+  }
+  table :deep(tr :is(th, td):nth-child(n + 3)) {
+    padding-inline: 4px;
+  }
+  table :deep(.row-buttons button) {
+    padding-inline: 4px;
+  }
 }
 @media (max-width: 700px) {
   .toolbar label {
@@ -204,9 +237,6 @@ table :deep(td:nth-child(-n + 2)),
   table :deep(.nested),
   table :deep(.nested + td) {
     margin-left: 18px;
-  }
-  table :deep(.port) {
-    white-space: normal;
   }
 }
 </style>

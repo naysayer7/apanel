@@ -87,6 +87,26 @@ function onToggle(event: Event) {
   border: var(--control);
   color: var(--text-color);
   border-radius: 2px;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity var(--transition-duration) ease-in,
+    transform var(--transition-duration) ease-in,
+    display var(--transition-duration) allow-discrete,
+    overlay var(--transition-duration) allow-discrete;
+  pointer-events: none;
+}
+[popover]:popover-open {
+  opacity: 1;
+  transform: none;
+  transition-timing-function: ease-out;
+  pointer-events: auto;
+}
+@starting-style {
+  [popover]:popover-open {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 header {
   padding: 7px 9px;

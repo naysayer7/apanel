@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mobile } from '@/utils/mobile'
+import { mobile, sectionIndex } from '@/utils/mobile'
 import BrandLogo from './components/BrandLogo.vue'
 import { computed, ref, provide, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
@@ -9,10 +9,15 @@ import { getHostInfo, type HostInfoResponse } from './api/host-info'
 import { useInterval } from './utils/hooks'
 const route = useRoute()
 const content = ref<HTMLElement>()
+const backwards = ref(false)
 watch(
   () => route.path,
-  () => {
-    if (mobile.value) content.value?.scrollTo(0, 0)
+  (to, from) => {
+    const delta = sectionIndex(to) - sectionIndex(from)
+    backwards.value = delta < 0 || (delta === 0 && to.split('/').length < from.split('/').length)
+    // Docker keeps its tab bar and scroller when the nested route changes.
+    if (mobile.value && from.startsWith('/docker/') && to.startsWith('/docker/'))
+      content.value?.scrollTo(0, 0)
   },
 )
 const blank = computed(() => route.meta.layout === Layout.Blank)
@@ -53,26 +58,45 @@ const uptime = computed(() => {
 })
 </script>
 <template>
-  <RouterView v-if="blank" />
-  <div v-else class="shell">
-    <SidePanel />
-    <main>
-      <header>
-        <RouterLink v-if="mobile" to="/processes"><BrandLogo /></RouterLink>
-        <h1 v-else>{{ title }}</h1>
-        <template v-if="host"
-          ><span class="dot online mono">{{ host.hostname }}</span
-          ><span class="mono muted" title="Uptime">{{ uptime }}</span></template
-        >
-      </header>
-      <div class="content" ref="content">
-        <h1 v-if="mobile && route.path !== '/processes'">{{ title }}</h1>
-        <RouterView />
-      </div>
-    </main>
-  </div>
+  <Transition name="screen" :css="mobile">
+    <div v-if="blank" class="login"><RouterView /></div>
+    <div v-else class="shell">
+      <SidePanel />
+      <main>
+        <header>
+          <RouterLink v-if="mobile" to="/processes"><BrandLogo /></RouterLink>
+          <h1 v-else>{{ title }}</h1>
+          <template v-if="host"
+            ><span class="dot online mono">{{ host.hostname }}</span
+            ><span class="mono muted" title="Uptime">{{ uptime }}</span></template
+          >
+        </header>
+        <div class="viewport" :class="{ backwards }">
+          <RouterView v-slot="{ Component }">
+            <Transition name="screen" :css="mobile">
+              <div class="content" ref="content" :key="route.matched[0]?.path">
+                <h1 v-if="mobile && route.path !== '/processes'">{{ title }}</h1>
+                <component :is="Component" />
+              </div>
+            </Transition>
+          </RouterView>
+        </div>
+      </main>
+    </div>
+  </Transition>
 </template>
 <style scoped>
+.login.screen-leave-active {
+  position: absolute;
+  inset: 0;
+}
+.shell.screen-leave-active {
+  display: none;
+  transition: none;
+}
+:global(#app) {
+  overflow: clip;
+}
 .shell {
   display: flex;
   max-width: 1920px;
@@ -103,10 +127,16 @@ h1 {
   padding-left: 12px;
   white-space: pre;
 }
+.viewport {
+  flex: 1;
+  position: relative;
+  overflow: clip;
+}
 .content {
+  position: absolute;
+  inset: 0;
   padding: 10px;
   overflow: auto;
-  flex: 1;
 }
 @media (max-width: 335px) {
   header .muted {
@@ -138,7 +168,6 @@ h1 {
     white-space: nowrap;
   }
   .content {
-    position: relative;
     padding: 0 12px 14px;
     overflow-wrap: anywhere;
   }

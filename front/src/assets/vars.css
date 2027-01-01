@@ -35,6 +35,70 @@
   --monospace-font: 'JetBrains Mono Variable', monospace;
   accent-color: var(--primary-color);
 }
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition-duration: 0s;
+  }
+}
+.tab-strip {
+  --tabs: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--tabs), minmax(0, 1fr));
+  position: relative;
+  border-bottom: var(--border);
+}
+.tab-strip::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  width: calc(100% / var(--tabs));
+  background: var(--accent-text-color);
+  transform: translateX(calc(var(--active) * 100%));
+  transition: transform var(--transition-duration) ease-in-out;
+}
+.tab-strip > :is(a, button) {
+  transition: color var(--transition-duration) ease-in-out;
+}
+.panels {
+  position: relative;
+}
+.panels > :is(.fade-leave-active, .screen-leave-active) {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+}
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity var(--transition-duration) ease-out;
+}
+.screen-leave-active,
+.fade-leave-active {
+  pointer-events: none;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+@media (max-width: 700px) {
+  .panels:has(> .screen-enter-active) {
+    overflow: clip;
+  }
+  .backwards {
+    --slide: -100%;
+  }
+  .screen-enter-active,
+  .screen-leave-active {
+    transition: transform var(--transition-duration) ease-in-out;
+  }
+  .screen-enter-from {
+    transform: translateX(var(--slide, 100%));
+  }
+  .screen-leave-to {
+    transform: translateX(calc(-1 * var(--slide, 100%)));
+  }
+}
 :root[data-theme='light'] {
   color-scheme: light;
 }

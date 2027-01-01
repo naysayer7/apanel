@@ -128,7 +128,12 @@ async function act(s: Service, action: ServiceAction) {
 <template>
   <div class="systemd">
     <div class="toolbar">
-      <div class="segmented" role="radiogroup" aria-label="Service manager">
+      <div
+        class="segmented"
+        :class="{ user: scope === 'user' }"
+        role="radiogroup"
+        aria-label="Service manager"
+      >
         <button
           v-for="option in ['system', 'user'] as const"
           :key="option"
@@ -267,29 +272,41 @@ async function act(s: Service, action: ServiceAction) {
 .toolbar label {
   width: 280px;
 }
-.segmented button {
-  min-width: 74px;
-}
 .segmented {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  position: relative;
+  isolation: isolate;
+  background: var(--bg-color);
+  border-radius: var(--border-radius);
+  box-shadow: inset 0 0 0 1px var(--control-border);
+}
+.segmented::before {
+  content: '';
+  position: absolute;
+  inset: 0 50% 0 0;
+  z-index: -1;
+  background: var(--primary-color);
+  transition: transform var(--transition-duration) ease-in-out;
+}
+.segmented.user::before {
+  transform: translateX(100%);
 }
 
-.segmented button {
+.segmented button.secondary {
+  min-width: 74px;
   border-radius: 0;
+  border: none;
+  background: transparent;
+  transition: color var(--transition-duration) ease-in-out;
 }
 
-.segmented button:first-child {
-  border-radius: var(--border-radius) 0 0 var(--border-radius);
+.segmented button:not(.checked):hover {
+  background: var(--hover-bg-color);
 }
 
-.segmented button:last-child {
-  border-radius: 0 var(--border-radius) var(--border-radius) 0;
-  border-left: none;
-}
-
-.segmented button.checked {
-  background-color: var(--primary-color);
-  border-color: var(--primary-color);
+.segmented button.secondary.checked {
+  background: transparent;
   color: var(--on-accent-color);
 }
 
@@ -329,7 +346,7 @@ td:nth-child(2) {
   .toolbar label {
     flex: 1;
   }
-  .segmented button {
+  .segmented button.secondary {
     min-width: 0;
     padding: 0 12px;
   }

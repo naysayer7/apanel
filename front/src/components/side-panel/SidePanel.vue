@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mobile } from '@/utils/mobile'
+import { mobile, primarySections } from '@/utils/mobile'
 import { ref } from 'vue'
 import { PhDotsThree } from '@phosphor-icons/vue'
 import BottomSheet from '../BottomSheet.vue'
@@ -27,9 +27,7 @@ const items = [
   ['Docker', 'docker', PhCube, '#0871db', '#51abff'],
   ['Settings', 'settings', PhGear, '#536071', '#b1bccd'],
 ] as const
-const primary = items.filter(([, path]) =>
-  ['processes', 'files', 'network', 'docker'].includes(path),
-)
+const primary = items.filter(([, path]) => primarySections.includes(path))
 const extra = items.filter((item) => !primary.includes(item))
 </script>
 <template>
@@ -101,6 +99,11 @@ a {
   font-size: 13px;
   font-weight: 500;
   border-radius: 2px;
+}
+nav :is(a, button) {
+  transition:
+    background-color var(--transition-duration),
+    color var(--transition-duration);
 }
 nav a:last-child {
   margin-top: auto;
