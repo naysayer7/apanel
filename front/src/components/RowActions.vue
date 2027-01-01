@@ -2,21 +2,50 @@
 import { mobile } from '@/utils/mobile'
 import BottomSheet from './BottomSheet.vue'
 import PropertyList, { type Property } from './PropertyList.vue'
-import { useId, ref, onBeforeUnmount } from 'vue'
+import { useId, ref, onBeforeUnmount, watch } from 'vue'
 import { PhDotsThree } from '@phosphor-icons/vue'
 
 const open = ref(false)
 defineProps<{ label: string; detail?: string; inline?: boolean; properties?: Property[] }>()
 const id = useId()
+const trigger = ref<HTMLButtonElement>()
 const menu = ref<HTMLElement>()
-function position(event: Event) {
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+
+watch(trigger, (button, _, onCleanup) => {
+  const row = button?.closest('tr')
+  if (!row) return
+  row.addEventListener('contextmenu', onContextMenu)
+  onCleanup(() => row.removeEventListener('contextmenu', onContextMenu))
+})
+
+function onContextMenu(event: MouseEvent) {
+  if ('pointerType' in event && event.pointerType === 'touch') return
+  if (
+    event.target instanceof Element &&
+    event.target.closest('a, input, select, textarea, [popover]')
+  )
+    return
+
+  event.preventDefault()
+  if (mobile.value) {
+    open.value = true
+    return
+  }
+  menu.value?.showPopover()
+  position(event)
+}
+
+function position(event: MouseEvent) {
+  const rect = event.type === 'click' ? trigger.value?.getBoundingClientRect() : undefined
   const el = menu.value!
-  el.style.left = Math.max(4, rect.right - 224) + 'px'
-  el.style.top = rect.bottom + 'px'
+  // The native button opens the popover after its click handler has run.
   requestAnimationFrame(() => {
-    if (el.isConnected && el.getBoundingClientRect().bottom > innerHeight)
-      el.style.top = Math.max(4, rect.top - el.offsetHeight) + 'px'
+    if (!el.matches(':popover-open')) return
+    const left = rect ? rect.right - el.offsetWidth : event.clientX
+    const below = rect?.bottom ?? event.clientY
+    const above = (rect?.top ?? event.clientY) - el.offsetHeight
+    el.style.left = Math.max(4, Math.min(left, innerWidth - el.offsetWidth - 4)) + 'px'
+    el.style.top = Math.max(4, below + el.offsetHeight <= innerHeight - 4 ? below : above) + 'px'
   })
 }
 // A fixed popover should not drift away from its row when the list scrolls.
@@ -39,7 +68,7 @@ function onToggle(event: Event) {
 </script>
 <template>
   <template v-if="mobile">
-    <button class="trigger" :aria-label="'Actions for ' + label" @click="open = true">
+    <button ref="trigger" class="trigger" :aria-label="'Actions for ' + label" @click="open = true">
       <PhDotsThree weight="duotone" :size="22" />
     </button>
     <BottomSheet v-if="open" :title="label" @close="open = false">
@@ -49,6 +78,7 @@ function onToggle(event: Event) {
   <div v-else-if="inline" class="row-buttons" role="group" :aria-label="label"><slot /></div>
   <template v-else>
     <button
+      ref="trigger"
       class="trigger"
       :popovertarget="id"
       :aria-label="'Actions for ' + label"
