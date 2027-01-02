@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { followLogsUrl, getLogs, type LogEntry, type Scope } from '@/api/systemd'
+import LogToolbar from '../LogToolbar.vue'
+import {
+  serviceLogsDownloadUrl,
+  followLogsUrl,
+  getLogs,
+  type LogEntry,
+  type Scope,
+} from '@/api/systemd'
 import type { ApiErrorResponse } from '@/api/client'
 import ErrorMessage from '../ErrorMessage.vue'
 
@@ -10,12 +17,11 @@ const props = defineProps<{
 }>()
 
 const PRIORITIES = [
-  { value: 7, label: 'All' },
+  { value: 7, label: 'All priorities' },
   { value: 5, label: 'Notice and worse' },
   { value: 4, label: 'Warnings and worse' },
   { value: 3, label: 'Errors and worse' },
 ]
-const LINE_COUNTS = [100, 500, 1000, 5000]
 const PRIORITY_NAMES = [
   'emergency',
   'alert',
@@ -106,8 +112,11 @@ async function load() {
 }
 
 watch([() => props.scope, () => props.name, priority, lines], load, { immediate: true })
-watch(follow, (on) => (on ? startFollowing() : stopFollowing()))
-onUnmounted(stopFollowing)
+watch(follow, (on) => (on && !loading.value ? startFollowing() : stopFollowing()))
+onUnmounted(() => {
+  loadId++
+  stopFollowing()
+})
 
 function formatTime(micros: number) {
   const date = new Date(micros / 1000)
@@ -127,142 +136,149 @@ function tag(e: LogEntry) {
 
 <template>
   <section class="logs">
-    <div class="toolbar">
-      <h4>Logs</h4>
+    <LogToolbar
+      title="Logs"
+      v-model:lines="lines"
+      v-model:follow="follow"
+      v-model:filter="filter"
+      :state="streamState"
+      :loading="loading"
+      :download="serviceLogsDownloadUrl(scope, name, priority)"
+      :download-label="priority === 7 ? 'Download all logs' : 'Download filtered'"
+      @reload="load"
+    >
       <select v-model.number="priority" aria-label="Priority">
         <option v-for="p in PRIORITIES" :key="p.value" :value="p.value">{{ p.label }}</option>
       </select>
-      <select
-        v-model.number="lines"
-        aria-label="Lines"
-        title="How many of the latest entries to show"
-      >
-        <option v-for="n in LINE_COUNTS" :key="n" :value="n">Last {{ n }}</option>
-      </select>
-      <label title="Show new entries as they are logged">
-        <input v-model="follow" type="checkbox" />
-        Follow
-        <span v-if="streamState === 'live'" class="live">● live</span>
-        <span v-else-if="streamState === 'reconnecting'" class="muted">reconnecting...</span>
-      </label>
-      <input v-model="filter" type="search" placeholder="Filter lines..." class="filter" />
-      <button class="secondary" :disabled="loading" @click="load">Reload</button>
-    </div>
+    </LogToolbar>
 
     <ErrorMessage :error="error" @dismiss="error = undefined" />
     <div v-if="warning" class="notice">{{ warning }}</div>
 
-    <div ref="output" class="output">
-      <div
-        v-for="e in shown"
-        :key="e.cursor"
-        :class="['line', `p${Math.min(e.priority, 7)}`]"
-        :title="PRIORITY_NAMES[e.priority]"
-      >
-        <span class="time">{{ formatTime(e.time) }}</span>
-        <span class="source"
-          >{{ e.identifier }}<template v-if="e.pid">[{{ e.pid }}]</template></span
+    <div class="journal">
+      <div class="columns"><span>Time</span><span>Source</span><span>Message</span></div>
+      <div ref="output" class="output" tabindex="0" aria-label="Service logs">
+        <div
+          v-for="e in shown"
+          :key="e.cursor"
+          :class="['line', `p${Math.min(e.priority, 7)}`]"
+          :title="PRIORITY_NAMES[e.priority]"
         >
-        <span v-if="tag(e)" class="tag">{{ tag(e) }}</span>
-        <span class="message">{{ e.message }}</span>
-      </div>
-      <div v-if="!loading && shown.length === 0" class="empty">
-        {{ entries.length ? 'No lines match the filter' : 'No log entries' }}
+          <span class="time">{{ formatTime(e.time) }}</span>
+          <span class="source"
+            >{{ e.identifier }}<template v-if="e.pid">[{{ e.pid }}]</template></span
+          >
+          <span class="message"
+            ><strong v-if="tag(e)">{{ tag(e) }} </strong>{{ e.message }}</span
+          >
+        </div>
+        <div v-if="!loading && shown.length === 0" class="empty">
+          {{ entries.length ? 'No lines match the filter' : 'No log entries' }}
+        </div>
       </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.toolbar {
+.logs,
+.journal {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-h4 {
-  margin: 0 8px 0 0;
-  border: none;
-  padding: 0;
-}
-
-select,
-input[type='search'] {
-  background-color: var(--lighter-bg-color);
-  color: var(--text-color);
-  border: var(--border);
-  border-radius: var(--border-radius);
-  padding: 4px 8px;
-}
-
-.filter {
-  margin-left: auto;
-  width: 220px;
-}
-
-.live {
-  color: var(--success-color);
-  font-size: 0.85em;
-}
-
-.notice {
-  padding: 8px 12px;
-  margin-bottom: 8px;
-  border: var(--border-size) solid var(--info-color);
-  border-radius: var(--border-radius);
-}
-
-.output {
-  height: 60vh;
-  overflow: auto;
-  padding: 8px;
-  background-color: var(--lighter-bg-color);
-  border: var(--border);
-  border-radius: var(--border-radius);
-  font-family: var(--monospace-font);
-  font-size: 0.85em;
-  line-height: 1.5;
-}
-
-.line {
-  display: flex;
-  gap: 10px;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.time,
-.source {
-  flex-shrink: 0;
-  color: var(--secondary-text-color);
-}
-
-.message {
+  flex-direction: column;
+  flex: 1;
   min-width: 0;
 }
-
-.tag {
-  flex-shrink: 0;
-  font-weight: bold;
+.logs {
+  gap: 10px;
 }
+.notice {
+  padding: 8px 12px;
+  border: 1px solid var(--info-color);
 
+  overflow-wrap: anywhere;
+}
+.journal {
+  min-height: 220px;
+  border: var(--border);
+  border-radius: var(--border-radius);
+  background: var(--bg-color);
+}
+.output {
+  flex: 1 0 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-family: var(--monospace-font);
+}
+.line,
+.columns {
+  display: grid;
+  grid-template-columns: 14% 22% minmax(0, 1fr);
+  padding: 6px 12px;
+  line-height: 17px;
+  border-bottom: var(--border);
+  overflow-wrap: anywhere;
+}
+.columns {
+  background: var(--lighter-bg-color);
+  font-size: 11px;
+  font-weight: 600;
+}
+.line:nth-child(even) {
+  background: var(--stripe);
+}
+.line:hover {
+  background: var(--hover-bg-color);
+}
+.time,
+.source {
+  padding-right: 10px;
+}
+.columns,
+.time,
+.empty,
+.p7 .message {
+  color: var(--secondary-text-color);
+}
+.empty {
+  padding: 12px;
+}
+.message {
+  white-space: pre-wrap;
+}
 .p0,
 .p1,
 .p2,
 .p3 {
   color: var(--danger-color);
 }
-
 .p4 {
   color: var(--warning-color);
 }
-
-.p7 .message {
-  color: var(--secondary-text-color);
-}
-
-.empty {
-  color: var(--secondary-text-color);
+@media (max-width: 700px) {
+  .columns {
+    display: none;
+  }
+  .journal {
+    flex: auto;
+    height: max(240px, 100dvh - 482px - env(safe-area-inset-bottom));
+  }
+  .line {
+    margin: 0 12px;
+    padding: 10px 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 5px;
+    line-height: 18px;
+  }
+  .line:nth-child(even) {
+    background: transparent;
+  }
+  .time,
+  .source {
+    color: var(--secondary-text-color);
+    font-size: 11px;
+  }
+  .message {
+    grid-column: 1/-1;
+  }
 }
 </style>

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strconv"
@@ -49,7 +50,24 @@ func journalArgs(scope Scope, name string, maxPriority int) ([]string, error) {
 	if scope == ScopeUser {
 		unit = "--user-unit=" + name
 	}
-	return []string{"--no-pager", "--output=json", unit, "--priority=" + strconv.Itoa(maxPriority)}, nil
+	return []string{"--no-pager", unit, "--priority=" + strconv.Itoa(maxPriority)}, nil
+}
+
+// ExportLogs streams the retained journal without the preview line limit or following new entries.
+func ExportLogs(ctx context.Context, scope Scope, name string, maxPriority int, dst io.Writer) error {
+	args, err := journalArgs(scope, name, maxPriority)
+	if err != nil {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, "journalctl", append(args, "--output=short-iso", "--full")...)
+	cmd.Env = append(os.Environ(), "SYSTEMD_COLORS=0", "LC_ALL=C.UTF-8")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	cmd.Stdout = dst
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("journalctl: %s", strings.TrimSpace(stderr.String()+" "+err.Error()))
+	}
+	return nil
 }
 
 // ReadLogs returns the last lines of the logs of a service, oldest first.
@@ -59,7 +77,7 @@ func ReadLogs(ctx context.Context, scope Scope, name string, lines, maxPriority 
 		return Logs{}, err
 	}
 	lines = min(max(lines, 1), MaxLogLines)
-	args = append(args, "--lines="+strconv.Itoa(lines))
+	args = append(args, "--output=json", "--lines="+strconv.Itoa(lines))
 
 	cmd := exec.CommandContext(ctx, "journalctl", args...)
 	cmd.Env = append(os.Environ(), "SYSTEMD_PAGER=", "LC_ALL=C.UTF-8")
@@ -92,7 +110,7 @@ func FollowLogs(ctx context.Context, scope Scope, name string, maxPriority int, 
 	if err != nil {
 		return err
 	}
-	args = append(args, "--follow")
+	args = append(args, "--output=json", "--follow")
 	if cursor != "" {
 		args = append(args, "--after-cursor="+cursor)
 	} else {

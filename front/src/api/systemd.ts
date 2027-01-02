@@ -121,3 +121,7 @@ export function followLogsUrl(scope: Scope, name: string, priority: number, curs
   if (cursor) query.set('cursor', cursor)
   return `/api${servicePath(name, '/logs/follow')}?${query}`
 }
+
+export function serviceLogsDownloadUrl(scope: Scope, name: string, priority: number) {
+  return `/api${servicePath(name, '/logs/download')}?scope=${scope}&priority=${priority}`
+}

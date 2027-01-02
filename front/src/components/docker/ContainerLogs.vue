@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { containerLogsDownloadUrl, getContainerLogs, type LogStream } from '@/api/docker/docker'
 import type { ApiErrorResponse } from '@/api/client'
 import { formatBytes } from '@/utils/string'
+import LogToolbar from '../LogToolbar.vue'
 import ErrorMessage from '../ErrorMessage.vue'
 
 const props = defineProps<{ id: string; running: boolean; tty: boolean }>()
@@ -14,6 +15,19 @@ const state = ref<'loading' | 'live' | 'reconnecting' | 'idle'>('loading')
 const error = ref<ApiErrorResponse>()
 const output = ref<HTMLElement>()
 const text = ref('')
+const filter = ref('')
+const shown = computed(() => {
+  const query = filter.value.trim().toLowerCase()
+  if (!query) return text.value
+  return text.value
+    .split('\n')
+    .filter((line) => line.toLowerCase().includes(query))
+    .join('\n')
+})
+watch(filter, () => {
+  pinned = true
+  nextTick(scrollToEnd)
+})
 const fileSize = ref<number>()
 const truncated = ref(false)
 let pinned = true
@@ -116,31 +130,24 @@ watch(
 </script>
 
 <template>
-  <div class="toolbar">
-    <select v-model.number="lines" aria-label="Lines">
-      <option v-for="n in [100, 500, 1000, 5000]" :key="n" :value="n">Last {{ n }}</option>
-    </select>
+  <LogToolbar
+    v-model:lines="lines"
+    v-model:follow="follow"
+    v-model:filter="filter"
+    :state="state"
+    :stopped="!running"
+    :size="fileSize === undefined ? undefined : formatBytes(fileSize)"
+    :download="containerLogsDownloadUrl(id, source)"
+    :download-label="source === 'all' ? 'Download all logs' : `Download ${source}`"
+    @reload="reload++"
+  >
     <span v-if="tty" class="muted">TTY combines stdout and stderr</span>
     <select v-else v-model="source" aria-label="Log stream">
       <option value="all">stdout + stderr</option>
       <option value="stdout">stdout</option>
       <option value="stderr">stderr</option>
     </select>
-    <label v-if="running"><input v-model="follow" type="checkbox" /> Follow</label>
-    <span v-if="state === 'live'" class="good dot">Live</span>
-    <span v-else-if="state === 'reconnecting'" class="muted">Reconnecting…</span>
-    <span v-else-if="!running" class="muted">Container stopped</span>
-    <button class="secondary" @click="reload++">Reload</button>
-    <a :href="containerLogsDownloadUrl(id, source)" download>
-      {{ source === 'all' ? 'Download all logs' : `Download ${source}` }}
-    </a>
-    <span
-      v-if="fileSize !== undefined"
-      class="muted"
-      title="Current log file on disk, including both streams. Excludes rotated files."
-      >{{ formatBytes(fileSize) }} on disk</span
-    >
-  </div>
+  </LogToolbar>
   <ErrorMessage :error="error" @dismiss="error = undefined" />
   <div v-if="truncated" class="muted">Preview shortened. Download the file for the full log.</div>
   <pre
@@ -148,30 +155,26 @@ watch(
     @scroll="updatePinned"
     tabindex="0"
     aria-label="Container logs"
-  ><template v-if="text">{{ text }}</template><span v-else class="muted">{{ state === 'loading' ? 'Loading logs…' : 'No log entries' }}</span></pre>
+  ><template v-if="shown">{{ shown }}</template><span v-else class="muted">{{ state === 'loading' ? 'Loading logs…' : text ? 'No lines match the filter' : 'No log entries' }}</span></pre>
 </template>
 
 <style scoped>
-.toolbar a {
-  margin-left: auto;
-  font-weight: 500;
-}
 pre {
   margin: 0;
-  height: 55dvh;
+  height: max(220px, 100dvh - 256px);
   overflow: auto;
   overscroll-behavior: contain;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   padding: 12px;
-  line-height: 1.6;
-  background: var(--lighter-bg-color);
+  line-height: 1.75;
+  background: var(--bg-color);
   border: var(--border);
   border-radius: var(--border-radius);
 }
 @media (max-width: 700px) {
   pre {
-    height: clamp(180px, 100dvh - 540px - env(safe-area-inset-bottom), 55dvh);
+    height: clamp(180px, 100dvh - 556px - env(safe-area-inset-bottom), 55dvh);
   }
 }
 </style>

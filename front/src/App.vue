@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PhArrowLeft } from '@phosphor-icons/vue'
 import { mobile, sectionIndex } from '@/utils/mobile'
 import BrandLogo from './components/BrandLogo.vue'
 import { computed, ref, provide, watch, watchEffect } from 'vue'
@@ -41,6 +42,7 @@ watch(
   },
   { immediate: true },
 )
+const servicePage = computed(() => route.path.startsWith('/systemd/'))
 const title = computed(() => {
   const page = route.path.split('/')[1] || ''
   return page === 'systemd' ? 'Services' : page.charAt(0).toUpperCase() + page.slice(1)
@@ -65,7 +67,18 @@ const uptime = computed(() => {
       <main>
         <header>
           <RouterLink v-if="mobile" to="/processes"><BrandLogo /></RouterLink>
-          <h1 v-else>{{ title }}</h1>
+          <h1 v-else>
+            <RouterLink
+              v-if="servicePage"
+              :to="{
+                path: '/systemd',
+                query: route.params.scope === 'user' ? { scope: 'user' } : {},
+              }"
+              aria-label="Back to Services"
+              ><PhArrowLeft :size="20"
+            /></RouterLink>
+            {{ title }}
+          </h1>
           <template v-if="host"
             ><span class="dot online mono">{{ host.hostname }}</span
             ><span class="mono muted" title="Uptime">{{ uptime }}</span></template
@@ -75,7 +88,7 @@ const uptime = computed(() => {
           <RouterView v-slot="{ Component }">
             <Transition name="screen" :css="mobile">
               <div class="content" ref="content" :key="route.matched[0]?.path">
-                <h1 v-if="mobile && route.path !== '/processes'">{{ title }}</h1>
+                <h1 v-if="mobile && !servicePage && route.path !== '/processes'">{{ title }}</h1>
                 <component :is="Component" />
               </div>
             </Transition>
@@ -118,6 +131,12 @@ header {
   padding: 0 30px 0 12px;
   border-bottom: var(--border);
   background: var(--bg-color);
+}
+h1,
+h1 a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 h1 {
   margin-right: auto;

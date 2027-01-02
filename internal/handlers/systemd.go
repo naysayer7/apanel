@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -22,6 +23,7 @@ func registerSystemdHandlers(server *http.ServeMux, limiter *middleware.Limiter)
 	server.HandleFunc("GET /api/systemd/services/{name}", apiMiddleware(systemdDetailsHandler, limiter, false))
 	server.HandleFunc("POST /api/systemd/services/{name}/{action}", apiMiddleware(systemdActionHandler, limiter, false))
 	server.HandleFunc("GET /api/systemd/services/{name}/logs", apiMiddleware(systemdLogsHandler, limiter, false))
+	server.HandleFunc("GET /api/systemd/services/{name}/logs/download", transferMiddleware(systemdDownloadHandler, limiter))
 	// A stream: gzip would buffer it
 	server.HandleFunc("GET /api/systemd/services/{name}/logs/follow", transferMiddleware(systemdFollowHandler, limiter))
 }
@@ -138,6 +140,46 @@ func systemdLogsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	json.NewEncoder(w).Encode(logs)
+}
+
+type journalDownload struct {
+	http.ResponseWriter
+	started bool
+}
+
+func (d *journalDownload) Write(p []byte) (int, error) {
+	d.started = true
+	return d.ResponseWriter.Write(p)
+}
+
+func systemdDownloadHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	scope, ok := scopeParam(w, r)
+	if !ok {
+		return
+	}
+	priority, ok := priorityParam(w, r)
+	if !ok {
+		return
+	}
+	name := r.PathValue("name")
+	filename := strings.ReplaceAll(name, `\`, "_") + ".log"
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
+	dst := &journalDownload{ResponseWriter: w}
+	if err := systemd.ExportLogs(r.Context(), scope, name, priority, dst); err != nil {
+		if r.Context().Err() != nil {
+			return
+		}
+		// Never append an error message to a partial journal or report it as complete.
+		if dst.started {
+			panic(http.ErrAbortHandler)
+		}
+		w.Header().Del("Content-Disposition")
+		w.Header().Set("Content-Type", "application/json")
+		systemdError(w, "Failed to download the logs", err)
+	}
 }
 
 // systemdFollowHandler streams new log entries as server-sent events. Every event's id is its

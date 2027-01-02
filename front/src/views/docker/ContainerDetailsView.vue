@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobile } from '@/utils/mobile'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -8,8 +9,9 @@ import {
   type DockerInspect,
 } from '@/api/docker/docker'
 import { shortId } from '@/utils/docker'
-import { formatDate } from '@/utils/time'
-import { useAction } from '@/utils/hooks'
+import DetailTabs from '@/components/DetailTabs.vue'
+import { formatDate, formatDuration } from '@/utils/time'
+import { useAction, useInterval } from '@/utils/hooks'
 import InspectDetails from '@/components/docker/InspectDetails.vue'
 import ContainerLogs from '@/components/docker/ContainerLogs.vue'
 import PropertyList, { type Property } from '@/components/PropertyList.vue'
@@ -21,25 +23,35 @@ const id = route.params.id as string
 const logs = ref(false)
 const { pending, error, run } = useAction()
 
+const now = ref(Date.now())
+useInterval(() => (now.value = Date.now()), 30000)
+
+function imagePath(data: DockerInspect) {
+  return data.Image ? '/docker/images/' + encodeURIComponent(data.Image) : undefined
+}
+
+function uptime(data: DockerInspect) {
+  const start = Date.parse(data.State?.StartedAt)
+  return start > 0 && data.State?.Running
+    ? formatDuration(Math.max(0, (now.value - start) / 1000))
+    : '—'
+}
 function general(data: DockerInspect): Property[] {
   const state = data.State ?? {}
-  return [
-    ['ID', data.Id],
-    ['Image', data.Config?.Image],
-    ['Image ID', shortId(data.Image ?? '')],
-    ['Status', state.Status],
-    ['Exit code', state.Running ? undefined : state.ExitCode],
-    ['Error', state.Error],
-    ['Health', state.Health?.Status],
-    ['Created', formatDate(data.Created)],
-    ['Started', formatDate(state.StartedAt)],
-    ['Finished', state.Running ? undefined : formatDate(state.FinishedAt)],
+  const items: Property[] = [['ID', data.Id]]
+  if (mobile.value) items.push(['Image', data.Config?.Image, imagePath(data)])
+  items.push(['Image ID', shortId(data.Image ?? '')])
+  if (!state.Running) items.push(['Exit code', state.ExitCode])
+  if (state.Error) items.push(['Error', state.Error])
+  items.push(['Created', formatDate(data.Created)], ['Started', formatDate(state.StartedAt)])
+  if (!state.Running) items.push(['Finished', formatDate(state.FinishedAt)])
+  items.push(
     ['Command', [data.Path, ...(data.Args ?? [])].filter(Boolean).join(' ')],
     ['Working dir', data.Config?.WorkingDir],
     ['User', data.Config?.User],
-    ['Restart policy', data.HostConfig?.RestartPolicy?.Name],
-    ['Network mode', data.HostConfig?.NetworkMode],
-  ]
+  )
+  if (mobile.value) items.push(['Restart policy', data.HostConfig?.RestartPolicy?.Name])
+  return items
 }
 
 function ports(data: DockerInspect): Property[] {
@@ -60,15 +72,31 @@ function mounts(data: DockerInspect): Property[] {
 
 function networks(data: DockerInspect): Property[] {
   const networks: Record<string, DockerInspect> = data.NetworkSettings?.Networks ?? {}
-  return Object.entries(networks).map(([name, n]) => [
-    name,
-    [
-      n.IPAddress && `IP ${n.IPAddress}/${n.IPPrefixLen}`,
-      n.Gateway && `Gateway ${n.Gateway}`,
-      n.MacAddress && `MAC ${n.MacAddress}`,
-      n.Aliases?.length && `Aliases ${n.Aliases.join(', ')}`,
-    ].filter(Boolean) as string[],
-  ])
+  const mode = data.HostConfig?.NetworkMode
+  const items: Property[] = []
+  if (mode) items.push(['Network mode', mode])
+  for (const [name, n] of Object.entries(networks)) {
+    const link = n.NetworkID ? '/docker/networks/' + encodeURIComponent(n.NetworkID) : undefined
+    if (Object.keys(networks).length === 1 && mode === name) {
+      items[0] = ['Network mode', name, link]
+      if (n.IPAddress) items.push(['IP address', n.IPAddress + '/' + n.IPPrefixLen])
+      if (n.Gateway) items.push(['Gateway', n.Gateway])
+      if (n.MacAddress) items.push(['MAC address', n.MacAddress])
+      if (n.Aliases?.length) items.push(['Aliases', n.Aliases.join(', ')])
+    } else {
+      items.push([
+        name,
+        [
+          n.IPAddress && `IP ${n.IPAddress}/${n.IPPrefixLen}`,
+          n.Gateway && `Gateway ${n.Gateway}`,
+          n.MacAddress && `MAC ${n.MacAddress}`,
+          n.Aliases?.length && `Aliases ${n.Aliases.join(', ')}`,
+        ].filter(Boolean) as string[],
+        link,
+      ])
+    }
+  }
+  return items
 }
 
 function env(data: DockerInspect): Property[] {
@@ -95,8 +123,8 @@ async function action(data: DockerInspect, action: DockerContainerAction) {
 
 <template>
   <InspectDetails
-    :title="`Container ${id.slice(0, 12)}`"
-    back="/docker/containers"
+    :title="(data) => data.Name?.replace(/^\//, '') || shortId(id)"
+    back="Containers"
     :fetch="() => inspectDockerContainer(id)"
     :event-types="['container']"
     :hide-raw="logs"
@@ -112,13 +140,11 @@ async function action(data: DockerInspect, action: DockerContainerAction) {
       <button class="danger" :disabled="pending" @click="action(data, 'remove')">Remove</button>
     </template>
 
+    <template #tabs>
+      <DetailTabs v-model="logs" aria-label="Container" />
+    </template>
     <template #default="{ data }">
       <ErrorMessage :error="error" @dismiss="error = undefined" />
-      <h3 class="name">{{ data.Name?.replace(/^\//, '') }}</h3>
-      <nav class="tab-strip" aria-label="Container" :style="{ '--active': Number(logs) }">
-        <button :aria-pressed="!logs" @click="logs = false">Details</button>
-        <button :aria-pressed="logs" @click="logs = true">Logs</button>
-      </nav>
       <ContainerLogs
         v-if="logs"
         :id="id"
@@ -126,57 +152,52 @@ async function action(data: DockerInspect, action: DockerContainerAction) {
         :tty="!!data.Config?.Tty"
       />
       <template v-else>
-        <section>
-          <PropertyList :items="general(data)" />
-        </section>
-        <section v-if="ports(data).length">
-          <h4>Ports</h4>
-          <PropertyList :items="ports(data)" />
-        </section>
-        <section v-if="mounts(data).length">
-          <h4>Mounts</h4>
-          <PropertyList :items="mounts(data)" />
-        </section>
-        <section v-if="networks(data).length">
-          <h4>Networks</h4>
-          <PropertyList :items="networks(data)" />
-        </section>
-        <section v-if="env(data).length">
-          <h4>Environment</h4>
-          <PropertyList :items="env(data)" />
-        </section>
-        <section v-if="labels(data).length">
-          <h4>Labels</h4>
-          <PropertyList :items="labels(data)" />
-        </section>
+        <dl class="overview">
+          <div>
+            <dt>Status</dt>
+            <dd class="status dot" :class="{ good: data.State?.Running }">
+              {{ data.State?.Status || '—' }}
+            </dd>
+          </div>
+          <div v-if="data.State?.Health">
+            <dt>Health</dt>
+            <dd class="status dot" :class="{ good: data.State.Health.Status === 'healthy' }">
+              {{ data.State.Health.Status }}
+            </dd>
+          </div>
+          <div v-if="data.State?.Running">
+            <dt>Uptime</dt>
+            <dd>{{ uptime(data) }}</dd>
+          </div>
+          <template v-if="!mobile">
+            <div>
+              <dt>Image</dt>
+              <dd>
+                <RouterLink v-if="data.Image" :to="imagePath(data)!">{{
+                  data.Config?.Image || shortId(data.Image)
+                }}</RouterLink
+                ><template v-else>{{ data.Config?.Image || '—' }}</template>
+              </dd>
+            </div>
+            <div>
+              <dt>Restart policy</dt>
+              <dd>{{ data.HostConfig?.RestartPolicy?.Name || '—' }}</dd>
+            </div>
+          </template>
+        </dl>
+        <div class="columns">
+          <div class="stack">
+            <PropertyList title="Configuration" :items="general(data)" />
+            <PropertyList title="Ports" :items="ports(data)" />
+            <PropertyList title="Mounts" :items="mounts(data)" />
+          </div>
+          <div class="stack">
+            <PropertyList title="Networks" :items="networks(data)" />
+            <PropertyList title="Environment" :items="env(data)" />
+            <PropertyList title="Labels" :items="labels(data)" />
+          </div>
+        </div>
       </template>
     </template>
   </InspectDetails>
 </template>
-
-<style scoped>
-.name {
-  overflow-wrap: anywhere;
-}
-.tab-strip {
-  max-width: 240px;
-  margin: 8px 0 16px;
-}
-.tab-strip button {
-  border: none;
-  background: transparent;
-  color: var(--secondary-text-color);
-}
-.tab-strip button:hover:enabled {
-  background: var(--hover-bg-color);
-}
-.tab-strip button[aria-pressed='true'] {
-  color: var(--accent-text-color);
-  font-weight: 600;
-}
-@media (max-width: 700px) {
-  .tab-strip {
-    max-width: none;
-  }
-}
-</style>
